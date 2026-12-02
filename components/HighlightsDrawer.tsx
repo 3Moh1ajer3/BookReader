@@ -4,14 +4,17 @@ import React, { useState } from "react";
 import { Highlight, Chapter } from "@/types/reader";
 import { X, Highlighter, Trash2, Edit3, Check, Copy, FileDown } from "lucide-react";
 
+import { matchesSearch } from "@/lib/readerText";
+
 interface HighlightsDrawerProps {
   isOpen: boolean;
   onClose: () => void;
   highlights: Highlight[];
   chapters: Chapter[];
   onDeleteHighlight: (id: string) => void;
+  onUpdateColor?: (id: string, color: Highlight["color"]) => void;
   onUpdateNote: (id: string, note: string) => void;
-  onNavigateToChapter: (chapterId: string) => void;
+  onNavigateToChapter: (chapterId: string, highlight?: Highlight) => void;
 }
 
 export const HighlightsDrawer: React.FC<HighlightsDrawerProps> = ({
@@ -21,8 +24,12 @@ export const HighlightsDrawer: React.FC<HighlightsDrawerProps> = ({
   chapters,
   onDeleteHighlight,
   onUpdateNote,
+  onUpdateColor,
   onNavigateToChapter,
 }) => {
+  const [query, setQuery] = useState("");
+  const [notesOnly, setNotesOnly] = useState(false);
+  const [chapterFilter, setChapterFilter] = useState("all");
   const [editingId, setEditingId] = useState<string | null>(null);
   const [noteText, setNoteText] = useState("");
   const [copiedId, setCopiedId] = useState<string | null>(null);
@@ -34,9 +41,10 @@ export const HighlightsDrawer: React.FC<HighlightsDrawerProps> = ({
     return chapters.find((c) => c.id === chapterId)?.title || "فصل نامشخص";
   };
 
-  const filteredHighlights = selectedColor === "all"
-    ? highlights
-    : highlights.filter((h) => h.color === selectedColor);
+  const filteredHighlights = highlights.filter(h => (selectedColor === "all" || h.color === selectedColor)
+    && (!notesOnly || !!h.note?.trim()) && (chapterFilter === "all" || h.chapterId === chapterFilter)
+    && matchesSearch(`${h.text} ${h.note || ""} ${getChapterTitle(h.chapterId)}`, query))
+    .sort((a, b) => (b.updatedAt || b.createdAt).localeCompare(a.updatedAt || a.createdAt));
 
   const handleStartEdit = (h: Highlight) => {
     setEditingId(h.id);
@@ -44,7 +52,7 @@ export const HighlightsDrawer: React.FC<HighlightsDrawerProps> = ({
   };
 
   const handleSaveEdit = (id: string) => {
-    onUpdateNote(id, noteText);
+    onUpdateNote(id, noteText.trim());
     setEditingId(null);
   };
 
@@ -57,10 +65,10 @@ export const HighlightsDrawer: React.FC<HighlightsDrawerProps> = ({
   };
 
   const handleExportNotes = () => {
-    const md = highlights
+    const md = filteredHighlights
       .map(
         (h) =>
-          `> ${h.text}\n\n**فصل:** ${getChapterTitle(h.chapterId)}\n${
+          `> ${h.text.replace(/\n/g, "\n> ")}\n\n**فصل:** ${getChapterTitle(h.chapterId)}\n${
             h.note ? `**یادداشت:** ${h.note}\n` : ""
           }\n---`
       )
@@ -72,7 +80,7 @@ export const HighlightsDrawer: React.FC<HighlightsDrawerProps> = ({
     a.href = url;
     a.download = `book-highlights-and-notes.md`;
     a.click();
-    URL.revokeObjectURL(url);
+    setTimeout(() => URL.revokeObjectURL(url), 1000);
   };
 
   const colorBadgeClass = (color: Highlight["color"]) => {
@@ -126,6 +134,13 @@ export const HighlightsDrawer: React.FC<HighlightsDrawerProps> = ({
           </div>
         </div>
 
+        <div className="p-3 space-y-2 border-b border-slate-200 dark:border-slate-800">
+          <input aria-label="جستجو در هایلایت‌ها و یادداشت‌ها" value={query} onChange={e => setQuery(e.target.value)} placeholder="جستجو در متن و یادداشت…" className="w-full rounded-lg p-2 border bg-transparent text-sm" />
+          <div className="flex justify-between gap-2 text-xs"><select aria-label="فیلتر فصل" value={chapterFilter} onChange={e => setChapterFilter(e.target.value)} className="bg-transparent max-w-[65%]">
+            <option value="all">همه فصل‌ها</option>{chapters.map(ch => <option key={ch.id} value={ch.id}>{ch.title}</option>)}
+          </select><label><input type="checkbox" checked={notesOnly} onChange={e => setNotesOnly(e.target.checked)} /> فقط یادداشت‌ها</label></div>
+          <p className="text-xs text-slate-500">{filteredHighlights.length} مورد · خروجی شامل نتایج فیلترشده است</p>
+        </div>
         {/* Color Filter */}
         <div className="px-4 py-2 bg-slate-50 dark:bg-slate-950 border-b border-slate-200 dark:border-slate-800 flex items-center gap-2 overflow-x-auto text-xs">
           <span className="text-slate-400 shrink-0">فیلتر رنگ:</span>
@@ -139,7 +154,7 @@ export const HighlightsDrawer: React.FC<HighlightsDrawerProps> = ({
                   : "bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 text-slate-600 dark:text-slate-300"
               }`}
             >
-              {color === "all" ? "همه" : color}
+              {({ all: "همه", yellow: "زرد", green: "سبز", blue: "آبی", pink: "صورتی", purple: "بنفش" } as Record<string, string>)[color]}
             </button>
           ))}
         </div>
@@ -149,7 +164,7 @@ export const HighlightsDrawer: React.FC<HighlightsDrawerProps> = ({
           {filteredHighlights.length === 0 ? (
             <div className="py-12 text-center text-slate-400 space-y-2">
               <Highlighter className="w-8 h-8 mx-auto opacity-30 text-amber-500" />
-              <p className="text-xs">هنوز هیچ متنی هایلایت نشده است.</p>
+              <p className="text-xs">{highlights.length ? "موردی با این فیلتر پیدا نشد." : "هنوز هیچ متنی هایلایت نشده است."}</p>
               <p className="text-[11px] text-slate-400">
                 با انتخاب هر بخش از متن یا کلیک روی لغات، دکمه هایلایت را بزنید.
               </p>
@@ -166,7 +181,7 @@ export const HighlightsDrawer: React.FC<HighlightsDrawerProps> = ({
                     <span className={`w-2.5 h-2.5 rounded-full ${colorBadgeClass(h.color)}`} />
                     <button
                       onClick={() => {
-                        onNavigateToChapter(h.chapterId);
+                        onNavigateToChapter(h.chapterId, h);
                         onClose();
                       }}
                       className="hover:underline hover:text-blue-500 font-medium truncate max-w-[180px]"
@@ -202,11 +217,14 @@ export const HighlightsDrawer: React.FC<HighlightsDrawerProps> = ({
                 {/* Highlighted text */}
                 <div
                   className={`p-2 rounded-lg bg-white dark:bg-slate-900 border border-slate-200/80 dark:border-slate-800 font-sans leading-relaxed text-slate-800 dark:text-slate-200 hl-${h.color}`}
-                  style={{ direction: "ltr", textAlign: "left" }}
+                  dir="auto" style={{ textAlign: /[\u0600-\u06ff]/.test(h.text) ? "right" : "left", whiteSpace: "pre-wrap" }}
                 >
                   &ldquo;{h.text}&rdquo;
                 </div>
 
+                {onUpdateColor && <select aria-label="تغییر رنگ هایلایت" value={h.color} onChange={e => onUpdateColor(h.id, e.target.value as Highlight["color"])} className="bg-transparent text-xs">
+                  {Object.entries({ yellow: "زرد", green: "سبز", blue: "آبی", pink: "صورتی", purple: "بنفش" }).map(([color, label]) => <option key={color} value={color}>{label}</option>)}
+                </select>}
                 {/* Note */}
                 {editingId === h.id ? (
                   <div className="space-y-2 pt-1">
@@ -237,7 +255,7 @@ export const HighlightsDrawer: React.FC<HighlightsDrawerProps> = ({
                     <span className="font-semibold text-amber-700 dark:text-amber-400 block mb-0.5">
                       یادداشت:
                     </span>
-                    {h.note}
+                    <p dir="auto" className="whitespace-pre-wrap">{h.note}</p>
                   </div>
                 ) : null}
               </div>

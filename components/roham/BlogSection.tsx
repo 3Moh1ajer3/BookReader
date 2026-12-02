@@ -35,6 +35,8 @@ import {
   fetchContentStore,
   incrementContentView,
 } from "@/lib/contentStore";
+import { ArticleMarkdown } from "./ArticleMarkdown";
+import { extractReaderMarkdownHeadings } from "../ReaderMarkdown";
 
 export type { BlogPost };
 export const BLOG_POSTS = DEFAULT_BLOG_POSTS;
@@ -56,6 +58,15 @@ const toPersianDigits = (num: number | string): string => {
   return String(num).replace(/\d/g, (d) => persianDigits[Number(d)]);
 };
 
+function getPostHeadings(post: BlogPost) {
+  if (post.bodyMarkdown?.trim()) return extractReaderMarkdownHeadings(post.bodyMarkdown);
+  return post.content.sections.map((section, index) => ({
+    id: section.id || `sec-${index}`,
+    text: section.heading,
+    depth: 2,
+  }));
+}
+
 export const BlogSection: React.FC<BlogSectionProps> = ({
   onOpenReader,
   onBackToHome,
@@ -65,7 +76,10 @@ export const BlogSection: React.FC<BlogSectionProps> = ({
   portalTheme = "light",
 }) => {
   const isDark = portalTheme === "dark";
-  const [posts, setPosts] = useState<BlogPost[]>(DEFAULT_BLOG_POSTS);
+  const [contentReload, setContentReload] = useState(0);
+  const [contentLoading, setContentLoading] = useState(true);
+  const [contentError, setContentError] = useState("");
+  const [posts, setPosts] = useState<BlogPost[]>([]);
   const [availableCategories, setAvailableCategories] = useState<ContentCategory[]>(DEFAULT_CATEGORIES);
   const [selectedCategory, setSelectedCategory] = useState<string>("همه");
   const [selectedTag, setSelectedTag] = useState<string | null>(null);
@@ -101,7 +115,7 @@ export const BlogSection: React.FC<BlogSectionProps> = ({
         if (savedSize >= 14 && savedSize <= 24) return savedSize;
       } catch {}
     }
-    return 17;
+    return 18;
   });
   const [bookmarkedIds, setBookmarkedIds] = useState<string[]>(() => {
     if (typeof window !== "undefined") {
@@ -125,12 +139,9 @@ export const BlogSection: React.FC<BlogSectionProps> = ({
     let cancelled = false;
     fetchContentStore().then((res) => {
       if (!cancelled) {
-        if (res.blogPosts && res.blogPosts.length > 0) {
-          const visible = isAdmin
-            ? res.blogPosts
-            : res.blogPosts.filter((p) => p.status !== "draft");
-          setPosts(visible.length > 0 ? visible : DEFAULT_BLOG_POSTS);
-        }
+        setPosts(isAdmin ? res.blogPosts : res.blogPosts.filter(item => item.status === "published"));
+        setContentLoading(false);
+        setContentError(res.error || "");
         if (res.categories && res.categories.length > 0) {
           setAvailableCategories(res.categories);
         }
@@ -140,7 +151,7 @@ export const BlogSection: React.FC<BlogSectionProps> = ({
     return () => {
       cancelled = true;
     };
-  }, [isAdmin]);
+  }, [isAdmin, contentReload]);
 
   // Sync browser back/forward navigation for full-page article view
   useEffect(() => {
@@ -156,6 +167,10 @@ export const BlogSection: React.FC<BlogSectionProps> = ({
   const activeArticle = useMemo(
     () => posts.find((p) => p.slug === activePostSlug || p.id === activePostSlug) || null,
     [posts, activePostSlug]
+  );
+  const articleHeadings = useMemo(
+    () => activeArticle ? getPostHeadings(activeArticle) : [],
+    [activeArticle]
   );
 
   const postKeywords = useMemo(() => {
@@ -177,13 +192,13 @@ export const BlogSection: React.FC<BlogSectionProps> = ({
       const pct = docHeight > 0 ? Math.min(100, Math.max(0, (scrollTop / docHeight) * 100)) : 0;
       setScrollProgress(pct);
 
-      for (let i = activeArticle.content.sections.length - 1; i >= 0; i--) {
-        const sec = activeArticle.content.sections[i];
-        const el = document.getElementById(sec.id || `sec-${i}`);
+      for (let i = articleHeadings.length - 1; i >= 0; i--) {
+        const heading = articleHeadings[i];
+        const el = document.getElementById(heading.id);
         if (el) {
           const rect = el.getBoundingClientRect();
           if (rect.top <= 160) {
-            setActiveSectionId(sec.id || `sec-${i}`);
+            setActiveSectionId(heading.id);
             break;
           }
         }
@@ -193,11 +208,11 @@ export const BlogSection: React.FC<BlogSectionProps> = ({
     window.addEventListener("scroll", handleScroll, { passive: true });
     handleScroll();
     return () => window.removeEventListener("scroll", handleScroll);
-  }, [activeArticle]);
+  }, [activeArticle, articleHeadings]);
 
   const openArticlePage = (post: BlogPost) => {
     setActivePostSlug(post.slug);
-    setActiveSectionId(post.content.sections[0]?.id || "sec-0");
+    setActiveSectionId(getPostHeadings(post)[0]?.id || "sec-0");
     setMobileTocOpen(false);
     incrementContentView("blog", post.id);
     setPosts((prev) =>
@@ -330,6 +345,10 @@ export const BlogSection: React.FC<BlogSectionProps> = ({
     () => filteredPosts.find((p) => p.isFeatured) || filteredPosts[0] || null,
     [filteredPosts]
   );
+  const featuredHeadings = useMemo(
+    () => featuredPost ? getPostHeadings(featuredPost) : [],
+    [featuredPost]
+  );
 
   const remainingPosts = useMemo(
     () =>
@@ -348,6 +367,7 @@ export const BlogSection: React.FC<BlogSectionProps> = ({
   // MODE A: FULL-PAGE DEDICATED TECHNICAL ARTICLE READER (NO POPUP!)
   // ============================================================================
   if (activeArticle) {
+    const hasMarkdownBody = Boolean(activeArticle.bodyMarkdown?.trim());
     const activeIndex = posts.findIndex((p) => p.id === activeArticle.id);
     const prevPost = activeIndex > 0 ? posts[activeIndex - 1] : null;
     const nextPost = activeIndex >= 0 && activeIndex < posts.length - 1 ? posts[activeIndex + 1] : null;
@@ -591,7 +611,7 @@ export const BlogSection: React.FC<BlogSectionProps> = ({
           {/* 12-Column Asymmetric Body: 8 Cols Reading Stream + 4 Cols Sticky TOC & Context Sidebar */}
           <div className="grid grid-cols-1 lg:grid-cols-12 gap-10 pt-8 sm:pt-10 items-start">
             {/* Main Prose Column (8 Cols) */}
-            <div className="lg:col-span-8 space-y-10 min-w-0">
+            <div className="article-reader-column lg:col-span-8 space-y-10 min-w-0">
               {/* Executive Summary / TL;DR Box */}
               {activeArticle.tldr && activeArticle.tldr.length > 0 && (
                 <div
@@ -637,7 +657,7 @@ export const BlogSection: React.FC<BlogSectionProps> = ({
               )}
 
               {/* Lead Introduction Paragraph (only if non-empty and distinct from first section) */}
-              {activeArticle.content.intro &&
+              {!hasMarkdownBody && activeArticle.content.intro &&
                 activeArticle.content.intro.trim().length > 0 &&
                 activeArticle.content.intro.trim() !==
                   activeArticle.content.sections[0]?.paragraphs?.[0]?.trim() && (
@@ -650,8 +670,10 @@ export const BlogSection: React.FC<BlogSectionProps> = ({
                 )}
 
               {/* Technical Article Sections or Rendered HTML */}
-              {activeArticle.content.sections && activeArticle.content.sections.length > 0 ? (
-                <div className="space-y-12">
+              {hasMarkdownBody ? (
+                <ArticleMarkdown markdown={activeArticle.bodyMarkdown!} fontSize={fontSize} canvasTheme={canvasTheme} bodyClassName={tc.body} />
+              ) : activeArticle.content.sections && activeArticle.content.sections.length > 0 ? (
+                <div className="article-reader-fallback space-y-12">
                   {activeArticle.content.sections.map((sec, idx) => {
                   const sectionAnchor = sec.id || `sec-${idx}`;
                   const codeKey = `${activeArticle.id}-code-${idx}`;
@@ -879,13 +901,13 @@ export const BlogSection: React.FC<BlogSectionProps> = ({
                 </div>
               ) : activeArticle.renderedHtml ? (
                 <div
-                  className={`prose prose-lg max-w-none ${tc.body} leading-relaxed my-6`}
+                  className={`article-reader-prose article-reader-prose--${canvasTheme} prose prose-lg ${tc.body} leading-relaxed my-6`}
                   dangerouslySetInnerHTML={{ __html: activeArticle.renderedHtml }}
                 />
               ) : null}
 
               {/* Analytical Conclusion (ONLY if present) */}
-              {activeArticle.content.conclusion && activeArticle.content.conclusion.trim().length > 0 && (
+              {!hasMarkdownBody && activeArticle.content.conclusion && activeArticle.content.conclusion.trim().length > 0 && (
                 <section className={`pt-8 border-t ${tc.border} space-y-3`}>
                   <h3 className={`text-xl font-extrabold ${tc.heading}`}>جمع‌بندی و نتیجه‌گیری فنی</h3>
                   <p
@@ -1079,20 +1101,19 @@ export const BlogSection: React.FC<BlogSectionProps> = ({
                 </div>
 
                 <nav className="space-y-1.5">
-                  {activeArticle.content.sections.map((sec, idx) => {
-                    const secId = sec.id || `sec-${idx}`;
-                    const isCurrent = activeSectionId === secId;
+                  {articleHeadings.map((heading, index) => {
+                    const isCurrent = activeSectionId === heading.id || (!activeSectionId && index === 0);
                     return (
                       <button
-                        key={secId}
-                        onClick={() => scrollToSection(secId)}
+                        key={heading.id}
+                        onClick={() => scrollToSection(heading.id)}
                         className={`w-full text-right px-3 py-2 rounded-xl text-xs transition-all cursor-pointer flex items-start gap-2 ${
                           isCurrent
                             ? "bg-emerald-600/15 text-emerald-400 font-bold border-r-2 border-emerald-500"
                             : `${tc.muted} hover:opacity-100`
                         }`}
                       >
-                        <span className="leading-relaxed line-clamp-2">{sec.heading}</span>
+                        <span className="leading-relaxed line-clamp-2">{heading.text}</span>
                       </button>
                     );
                   })}
@@ -1110,7 +1131,7 @@ export const BlogSection: React.FC<BlogSectionProps> = ({
                     مباحث پایه‌ای و کدهای کامل مرتبط با این مقاله در کتاب ۱۱ فصلی «از روز صفر تا روز صفر» همراه با پادکست صوتی تشریح شده است.
                   </p>
                   <button
-                    onClick={() => onOpenReader("from-day-zero-fa", activeArticle.relatedChapterId)}
+                    onClick={() => onOpenReader("from-day-zero-to-zero-day-fa", activeArticle.relatedChapterId)}
                     className="w-full py-2.5 px-4 rounded-xl bg-emerald-600 hover:bg-emerald-500 text-white text-xs font-bold flex items-center justify-center gap-2 transition-colors cursor-pointer"
                   >
                     <span>ورود به کتابخوان دوزبانه</span>
@@ -1123,12 +1144,12 @@ export const BlogSection: React.FC<BlogSectionProps> = ({
         </div>
 
         {/* Mobile Sticky Bottom Reader Bar (Under 15% Viewport Cap) */}
-        <div className="lg:hidden fixed bottom-0 left-0 right-0 z-40 bg-slate-950/95 backdrop-blur-md border-t border-slate-800 px-4 py-2.5 flex items-center justify-between gap-2 text-xs text-slate-200">
+        <div className={`lg:hidden fixed bottom-0 inset-x-0 z-40 backdrop-blur-md border-t px-3 py-2 flex items-center justify-between gap-2 text-xs ${tc.surface} ${tc.border} ${tc.heading}`} style={{ paddingBottom: "max(.5rem, env(safe-area-inset-bottom))" }}>
           <button
             onClick={closeArticlePage}
-            className="flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-slate-900 border border-slate-800 font-semibold"
+            className={`min-h-11 flex items-center gap-1.5 px-3 rounded-xl border font-semibold ${tc.border} ${tc.heading}`}
           >
-            <ArrowRight className="w-3.5 h-3.5 text-emerald-400" />
+            <ArrowRight className="w-3.5 h-3.5 text-emerald-600 dark:text-emerald-400" />
             <span>فهرست مقالات</span>
           </button>
 
@@ -1138,9 +1159,9 @@ export const BlogSection: React.FC<BlogSectionProps> = ({
                 setMobileTocOpen(!mobileTocOpen);
                 setMobileSettingsOpen(false);
               }}
-              className="flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-slate-900 border border-slate-800 font-semibold"
+              className={`min-h-11 flex items-center gap-1.5 px-3 rounded-xl border font-semibold ${tc.border} ${tc.heading}`}
             >
-              <List className="w-3.5 h-3.5 text-emerald-400" />
+              <List className="w-3.5 h-3.5 text-emerald-600 dark:text-emerald-400" />
               <span>سرفصل‌ها ({toPersianDigits(Math.round(scrollProgress))}٪)</span>
             </button>
 
@@ -1149,7 +1170,7 @@ export const BlogSection: React.FC<BlogSectionProps> = ({
                 setMobileSettingsOpen(!mobileSettingsOpen);
                 setMobileTocOpen(false);
               }}
-              className="p-2 rounded-xl bg-slate-900 border border-slate-800 text-slate-300"
+              className={`min-h-11 min-w-11 grid place-items-center rounded-xl border ${tc.border} ${tc.muted}`}
               title="تنظیمات قلم و تم مطالعه"
             >
               <Sliders className="w-4 h-4 text-emerald-400" />
@@ -1164,25 +1185,25 @@ export const BlogSection: React.FC<BlogSectionProps> = ({
             onClick={() => setMobileTocOpen(false)}
           >
             <div
-              className="w-full bg-slate-950 border-t border-slate-800 rounded-t-3xl p-5 space-y-4 max-h-[70vh] overflow-y-auto"
+              className={`w-full ${tc.surface} border-t ${tc.border} rounded-t-3xl p-5 space-y-4 max-h-[75vh] overflow-y-auto`}
+              style={{ paddingBottom: "max(1.25rem, env(safe-area-inset-bottom))" }}
               onClick={(e) => e.stopPropagation()}
             >
-              <div className="flex items-center justify-between border-b border-slate-800 pb-3">
-                <span className="text-sm font-bold text-white">فهرست بخش‌های مقاله</span>
-                <button onClick={() => setMobileTocOpen(false)} className="p-1 text-slate-400">
+              <div className={`flex items-center justify-between border-b ${tc.border} pb-3`}>
+                <span className={`text-sm font-bold ${tc.heading}`}>فهرست بخش‌های مقاله</span>
+                <button onClick={() => setMobileTocOpen(false)} className={`min-h-11 min-w-11 grid place-items-center rounded-xl ${tc.muted}`} aria-label="بستن فهرست">
                   <X className="w-5 h-5" />
                 </button>
               </div>
               <div className="space-y-2">
-                {activeArticle.content.sections.map((sec, idx) => {
-                  const secId = sec.id || `sec-${idx}`;
+                {articleHeadings.map((heading) => {
                   return (
                     <button
-                      key={secId}
-                      onClick={() => scrollToSection(secId)}
-                      className="w-full text-right p-3 rounded-xl bg-slate-900/90 text-xs text-slate-200 font-medium"
+                      key={heading.id}
+                      onClick={() => scrollToSection(heading.id)}
+                      className={`w-full min-h-11 text-right p-3 rounded-xl border ${tc.border} ${tc.heading} text-sm font-medium`}
                     >
-                      {sec.heading}
+                      {heading.text}
                     </button>
                   );
                 })}
@@ -1198,19 +1219,20 @@ export const BlogSection: React.FC<BlogSectionProps> = ({
             onClick={() => setMobileSettingsOpen(false)}
           >
             <div
-              className="w-full bg-slate-950 border-t border-slate-800 rounded-t-3xl p-5 space-y-5"
+              className={`w-full ${tc.surface} border-t ${tc.border} rounded-t-3xl p-5 space-y-5 max-h-[75vh] overflow-y-auto`}
+              style={{ paddingBottom: "max(1.25rem, env(safe-area-inset-bottom))" }}
               onClick={(e) => e.stopPropagation()}
             >
-              <div className="flex items-center justify-between border-b border-slate-800 pb-3">
-                <span className="text-sm font-bold text-white">تنظیمات نمایش و خوانایی مقاله</span>
-                <button onClick={() => setMobileSettingsOpen(false)} className="p-1 text-slate-400">
+              <div className={`flex items-center justify-between border-b ${tc.border} pb-3`}>
+                <span className={`text-sm font-bold ${tc.heading}`}>تنظیمات نمایش و خوانایی مقاله</span>
+                <button onClick={() => setMobileSettingsOpen(false)} className={`min-h-11 min-w-11 grid place-items-center rounded-xl ${tc.muted}`} aria-label="بستن تنظیمات">
                   <X className="w-5 h-5" />
                 </button>
               </div>
 
               <div className="space-y-2">
-                <span className="text-xs text-slate-400 block">تم پس‌زمینه مطالعه:</span>
-                <div className="grid grid-cols-4 gap-2 text-xs">
+                <span className={`text-xs ${tc.muted} block`}>تم پس‌زمینه مطالعه:</span>
+                <div className="grid grid-cols-2 sm:grid-cols-4 gap-2 text-xs">
                   {(
                     [
                       { id: "slate", label: "تیره" },
@@ -1222,10 +1244,10 @@ export const BlogSection: React.FC<BlogSectionProps> = ({
                     <button
                       key={t.id}
                       onClick={() => handleThemeChange(t.id)}
-                      className={`py-2.5 rounded-xl border font-bold ${
+                      className={`min-h-11 py-2.5 rounded-xl border font-bold ${
                         canvasTheme === t.id
                           ? "bg-emerald-600 border-emerald-500 text-white"
-                          : "bg-slate-900 border-slate-800 text-slate-300"
+                          : `${tc.surface} ${tc.border} ${tc.heading}`
                       }`}
                     >
                       {t.label}
@@ -1235,20 +1257,20 @@ export const BlogSection: React.FC<BlogSectionProps> = ({
               </div>
 
               <div className="flex items-center justify-between">
-                <span className="text-xs text-slate-400">اندازه فونت متن:</span>
-                <div className="flex items-center gap-3">
+                <span className={`text-xs ${tc.muted}`}>اندازه فونت متن:</span>
+                <div className="flex items-center gap-2">
                   <button
                     onClick={() => handleFontSizeChange(-1)}
-                    className="px-4 py-2 rounded-xl bg-slate-900 border border-slate-800 text-white font-bold text-xs"
+                    className={`min-h-11 px-3 rounded-xl border font-bold text-xs ${tc.border} ${tc.heading}`}
                   >
                     کوچک‌تر (A-)
                   </button>
-                  <span className="text-xs font-mono text-emerald-400">
+                  <span className="text-xs font-mono text-emerald-600 dark:text-emerald-400">
                     {toPersianDigits(fontSize)}px
                   </span>
                   <button
                     onClick={() => handleFontSizeChange(1)}
-                    className="px-4 py-2 rounded-xl bg-slate-900 border border-slate-800 text-white font-bold text-xs"
+                    className={`min-h-11 px-3 rounded-xl border font-bold text-xs ${tc.border} ${tc.heading}`}
                   >
                     بزرگ‌تر (A+)
                   </button>
@@ -1339,11 +1361,12 @@ export const BlogSection: React.FC<BlogSectionProps> = ({
                 }`}
               />
               <input
-                type="text"
+                type="search"
                 value={searchQuery}
                 onChange={(e) => setSearchQuery(e.target.value)}
                 placeholder="جستجو در عنوان، کدها، تگ‌ها (مثلاً DPAPI)..."
-                className={`w-full rounded-xl pr-10 pl-3 py-2.5 text-xs focus:border-emerald-500 focus:outline-none transition-colors border ${
+                aria-label="جستجو در مقالات وبلاگ"
+                className={`min-h-11 w-full rounded-xl pr-10 pl-3 py-2.5 text-sm focus:border-emerald-500 focus:outline-none transition-colors border ${
                   isDark
                     ? "bg-slate-900 border-slate-800 text-slate-100 placeholder-slate-500"
                     : "bg-white border-slate-200 text-slate-900 placeholder-slate-400 shadow-2xs"
@@ -1358,7 +1381,7 @@ export const BlogSection: React.FC<BlogSectionProps> = ({
             >
               <button
                 onClick={() => setSortBy("latest")}
-                className={`px-3 py-1.5 rounded-lg font-semibold transition-colors cursor-pointer whitespace-nowrap ${
+                className={`min-h-10 px-3 py-1.5 rounded-lg font-semibold transition-colors cursor-pointer whitespace-nowrap ${
                   sortBy === "latest"
                     ? isDark
                       ? "bg-slate-800 text-white"
@@ -1372,7 +1395,7 @@ export const BlogSection: React.FC<BlogSectionProps> = ({
               </button>
               <button
                 onClick={() => setSortBy("popular")}
-                className={`px-3 py-1.5 rounded-lg font-semibold transition-colors cursor-pointer whitespace-nowrap ${
+                className={`min-h-10 px-3 py-1.5 rounded-lg font-semibold transition-colors cursor-pointer whitespace-nowrap ${
                   sortBy === "popular"
                     ? isDark
                       ? "bg-slate-800 text-white"
@@ -1389,7 +1412,7 @@ export const BlogSection: React.FC<BlogSectionProps> = ({
         </div>
 
         {/* Interactive Category Tabs */}
-        <div className="flex items-center gap-2 overflow-x-auto pb-4 mb-8 scrollbar-none text-xs">
+        <div className="flex items-center gap-2 overflow-x-auto overscroll-x-contain pb-4 mb-6 sm:mb-8 scrollbar-none text-xs">
           {categories.map((cat) => (
             <button
               key={cat}
@@ -1397,7 +1420,7 @@ export const BlogSection: React.FC<BlogSectionProps> = ({
                 setSelectedCategory(cat);
                 setSelectedTag(null);
               }}
-              className={`px-4 py-2 rounded-xl transition-all font-semibold whitespace-nowrap cursor-pointer ${
+              className={`min-h-11 px-4 py-2 rounded-xl transition-all font-semibold whitespace-nowrap cursor-pointer ${
                 selectedCategory === cat
                   ? "bg-emerald-700 dark:bg-emerald-600 text-white shadow-sm"
                   : isDark
@@ -1430,9 +1453,8 @@ export const BlogSection: React.FC<BlogSectionProps> = ({
 
         {/* TIER 1 SALIENCE: Lead Featured Technical Essay */}
         {featuredPost && selectedCategory === "همه" && !searchQuery && !selectedTag && (
-          <div
-            onClick={() => openArticlePage(featuredPost)}
-            className={`mb-12 rounded-3xl border p-6 sm:p-10 transition-all duration-200 cursor-pointer group ${
+          <article
+            className={`mb-8 sm:mb-12 rounded-3xl border p-4 sm:p-8 lg:p-10 transition-all duration-200 group ${
               isDark
                 ? "bg-gradient-to-br from-slate-900 via-slate-900/90 to-emerald-950/25 border-slate-800 hover:border-emerald-500/50"
                 : "bg-white border-slate-200 hover:border-emerald-600 shadow-sm hover:shadow-md"
@@ -1459,7 +1481,9 @@ export const BlogSection: React.FC<BlogSectionProps> = ({
                   }`}
                   style={{ textWrap: "balance" }}
                 >
-                  {featuredPost.title}
+                  <button type="button" onClick={() => openArticlePage(featuredPost)} className="text-right focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-emerald-600">
+                    {featuredPost.title}
+                  </button>
                 </h2>
 
                 <p className={`text-sm sm:text-base leading-relaxed ${isDark ? "text-slate-300" : "text-slate-600"}`}>
@@ -1473,10 +1497,10 @@ export const BlogSection: React.FC<BlogSectionProps> = ({
                     <span className={`font-mono ${isDark ? "text-slate-400" : "text-slate-500"}`}>{featuredPost.authorRole}</span>
                   </div>
 
-                  <span className="inline-flex items-center gap-2 px-4 py-2 rounded-xl bg-emerald-700 hover:bg-emerald-800 dark:bg-emerald-600 dark:hover:bg-emerald-500 text-white font-bold transition-colors">
+                  <button type="button" onClick={() => openArticlePage(featuredPost)} className="inline-flex min-h-11 items-center gap-2 px-4 py-2 rounded-xl bg-emerald-700 hover:bg-emerald-800 dark:bg-emerald-600 dark:hover:bg-emerald-500 text-white font-bold transition-colors">
                     <span>ورود به صفحه کامل مقاله</span>
                     <ArrowLeft className="w-4 h-4" />
-                  </span>
+                  </button>
                 </div>
               </div>
 
@@ -1493,33 +1517,32 @@ export const BlogSection: React.FC<BlogSectionProps> = ({
                 >
                   <span>در این مقاله فنی می‌خوانید:</span>
                   <span className="font-mono text-[11px] opacity-75 tabular-nums">
-                    {toPersianDigits(featuredPost.content.sections.length)} بخش تخصصی
+                    {toPersianDigits(featuredHeadings.length)} بخش تخصصی
                   </span>
                 </div>
                 <ul className={`space-y-2 text-xs leading-relaxed ${isDark ? "text-slate-300" : "text-slate-600"}`}>
-                  {featuredPost.content.sections.slice(0, 4).map((s, idx) => (
+                  {featuredHeadings.slice(0, 4).map((heading, idx) => (
                     <li key={idx} className="flex items-start gap-2">
                       <span className="text-emerald-700 dark:text-emerald-400 font-mono font-bold">0{idx + 1}.</span>
-                      <span className="line-clamp-1">{s.heading.replace(/^[۰-۹0-9]+\.\s*/, "")}</span>
+                      <span className="line-clamp-1">{heading.text.replace(/^[۰-۹0-9]+\.\s*/, "")}</span>
                     </li>
                   ))}
                 </ul>
               </div>
             </div>
-          </div>
+          </article>
         )}
 
         {/* TIER 2 & 3: 12-Column Editorial Feed (8 Cols Stream + 4 Cols Research Sidebar) */}
         <div className="grid grid-cols-1 lg:grid-cols-12 gap-8 items-start">
           {/* Main Articles Stream (8 Cols) */}
-          <div className="lg:col-span-8 space-y-5">
+          <div className="article-reader-column lg:col-span-8 space-y-4 sm:space-y-5 min-w-0">
             {remainingPosts.map((post) => {
               const isBookmarked = bookmarkedIds.includes(post.id);
               return (
                 <article
                   key={post.id}
-                  onClick={() => openArticlePage(post)}
-                  className={`group p-6 sm:p-7 rounded-2xl border transition-all duration-200 cursor-pointer space-y-4 ${
+                  className={`group p-4 sm:p-6 lg:p-7 rounded-2xl border transition-all duration-200 space-y-4 ${
                     isDark
                       ? "bg-slate-900/65 border-slate-800/90 hover:border-emerald-500/50 hover:bg-slate-900 text-slate-100"
                       : "bg-white border-slate-200 hover:border-emerald-600 text-slate-900 shadow-sm hover:shadow-md"
@@ -1552,11 +1575,13 @@ export const BlogSection: React.FC<BlogSectionProps> = ({
                     }`}
                     style={{ textWrap: "balance" }}
                   >
-                    {post.title}
+                    <button type="button" onClick={() => openArticlePage(post)} className="text-right focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-emerald-600">
+                      {post.title}
+                    </button>
                   </h3>
 
                   {/* Summary */}
-                  <p className={`text-xs sm:text-sm leading-relaxed line-clamp-3 ${isDark ? "text-slate-300" : "text-slate-600"}`}>
+                  <p className={`text-sm sm:text-base leading-[1.9] line-clamp-3 ${isDark ? "text-slate-300" : "text-slate-600"}`}>
                     {post.summary}
                   </p>
 
@@ -1576,11 +1601,13 @@ export const BlogSection: React.FC<BlogSectionProps> = ({
 
                     <div className="flex items-center gap-2">
                       <button
+                        type="button"
                         onClick={(e) => copyArticleLink(post, e)}
-                        className={`p-1.5 rounded-lg transition-colors cursor-pointer ${
+                        className={`min-h-11 min-w-11 grid place-items-center rounded-lg transition-colors cursor-pointer ${
                           isDark ? "text-slate-400 hover:text-white hover:bg-slate-800" : "text-slate-500 hover:text-slate-900 hover:bg-slate-100"
                         }`}
                         title="کپی لینک مستقیم"
+                        aria-label="کپی لینک مقاله"
                       >
                         {copiedId === post.id ? (
                           <CheckCircle className="w-4 h-4 text-emerald-500" />
@@ -1589,20 +1616,22 @@ export const BlogSection: React.FC<BlogSectionProps> = ({
                         )}
                       </button>
                       <button
+                        type="button"
                         onClick={(e) => toggleBookmark(post.id, e)}
-                        className={`p-1.5 rounded-lg transition-colors cursor-pointer ${
+                        className={`min-h-11 min-w-11 grid place-items-center rounded-lg transition-colors cursor-pointer ${
                           isDark ? "text-slate-400 hover:text-amber-400 hover:bg-slate-800" : "text-slate-500 hover:text-amber-500 hover:bg-slate-100"
                         }`}
                         title="نشان کردن مقاله"
+                        aria-label={isBookmarked ? "حذف نشان مقاله" : "نشان کردن مقاله"}
                       >
                         <Bookmark
                           className={`w-4 h-4 ${isBookmarked ? "fill-amber-400 text-amber-500" : ""}`}
                         />
                       </button>
-                      <span className="flex items-center gap-1 text-emerald-700 dark:text-emerald-400 font-bold pr-2 group-hover:-translate-x-1 transition-transform">
+                      <button type="button" onClick={() => openArticlePage(post)} className="min-h-11 flex items-center gap-1 text-emerald-700 dark:text-emerald-400 font-bold px-2 group-hover:-translate-x-1 transition-transform">
                         <span>مطالعه در صفحه کامل</span>
                         <ChevronLeft className="w-4 h-4" />
-                      </span>
+                      </button>
                     </div>
                   </div>
                 </article>
@@ -1616,10 +1645,11 @@ export const BlogSection: React.FC<BlogSectionProps> = ({
                 }`}
               >
                 <p className={`text-sm ${isDark ? "text-slate-400" : "text-slate-600"}`}>
-                  هیچ مقاله‌ای با فیلتر یا عبارت جستجوی شما یافت نشد.
+                  {contentLoading ? "در حال دریافت پست‌ها…" : contentError || (posts.length ? "پستی با این فیلترها یافت نشد." : "هنوز پستی منتشر نشده است.")}
                 </p>
                 <button
                   onClick={() => {
+                    if (contentError) { setContentLoading(true); setContentError(""); setContentReload(value => value + 1); }
                     setSearchQuery("");
                     setSelectedCategory("همه");
                     setSelectedTag(null);
@@ -1628,7 +1658,7 @@ export const BlogSection: React.FC<BlogSectionProps> = ({
                     isDark ? "bg-slate-800 text-slate-200 hover:bg-slate-700" : "bg-slate-100 text-slate-800 hover:bg-slate-200"
                   }`}
                 >
-                  نمایش همه مقالات
+                  {contentError ? "تلاش دوباره" : "نمایش همه پست‌ها"}
                 </button>
               </div>
             )}

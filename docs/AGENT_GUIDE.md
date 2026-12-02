@@ -44,12 +44,12 @@ In the AI Studio environment, run `compile_applet` at the conclusion of your cod
 5. **Stability of IDs:**
    - `Book.id` and `Chapter.id` keys map directly to user reading progress. Never rename existing IDs without an explicit migration path.
 
-6. **Content Ingestion & Auto-Posting Specification (v2.0):**
-   - For publishing blog posts or threat radar news via AI, bots, or admin forms:
-     - Use the unified action: `action: "upsert_content"` with `type: "blog" | "news"`.
-     - Payload body consists strictly of **clean metadata + `bodyMarkdown`** (see `docs/AI_POSTING_API.md`).
+6. **Content Ingestion & Auto-Posting Specification (v3.0 pipeline / v2.0 CMS):**
+   - For source-based drafting, use the staged `prepare_source` → image `store_image` → per-part `translate_chunk` → `translate_metadata` → `finalize_draft` flow in `docs/AI_POSTING_API.md`.
+   - For CMS writes, keep using the unified action: `action: "upsert_content"` with `type: "blog" | "news"` and clean metadata + `bodyMarkdown`.
+     - Do NOT use the retired one-call `generate_draft` action.
      - Do NOT send deprecated nested blocks (`intro`, `sections`, `conclusion`, etc.).
-     - Do NOT send client-managed control fields (`id`, `views`, server dates). Always provide `publishedAt` in ISO 8601 string format.
+     - Do NOT send server-managed control fields (`id`, `views`, generated timestamps). If an intentional `publishedAt` is provided, use ISO 8601.
      - Provide `Idempotency-Key` header on automated POST requests to prevent double-publishing on network retries.
 
 ---
@@ -64,3 +64,11 @@ Before completing any task, ensure:
 - [ ] All API communication goes through `public/api/*.php`.
 - [ ] Content creation uses `upsert_content` with metadata + `bodyMarkdown`.
 
+
+## Owner verification preference
+
+Heavy tests, full book validation and production builds are run by the owner. Agents should use focused lightweight lint/static checks and provide manual verification steps; do not run the heavy checks unless the owner asks.
+
+## Owner verification preference
+
+Heavy tests, full book validation and production builds are run by the owner. Agents should use focused lightweight lint/static checks and provide manual verification steps; do not run heavy checks unless the owner asks.

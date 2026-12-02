@@ -13,7 +13,13 @@ Like code review and fuzzing, reverse engineering is a topic that could fill a w
 
 For reverse engineering, instead of popping your binaries into Ghidra or IDA Pro and tackling assembly code head-on, you should first learn to triage and select interesting binaries for further analysis. Not all binaries are
 
-In this chapter, you’ll learn about three common categories of binaries: scripts, intermediate representations (IRs) such as bytecode, and machine code. You will then reverse engineer examples from each category. In addition, you’ll venture deeper into several subcategories of these binaries, which require different approaches. Beyond Executable Binaries and Shared Libraries Understanding the different types of binaries helps you select the right tools and techniques to reverse engineer them. By breaking them down into a few broad categories, you’ll be able to quickly triage your target and optimize your approach.
+In this chapter, you’ll learn about three common categories of binaries: scripts, intermediate representations (IRs) such as bytecode, and machine code. You will then reverse engineer examples from each category. In addition, you’ll venture deeper into several subcategories of these binaries, which require different approaches.
+
+## Beyond Executable Binaries and Shared Libraries
+
+
+
+Understanding the different types of binaries helps you select the right tools and techniques to reverse engineer them. By breaking them down into a few broad categories, you’ll be able to quickly triage your target and optimize your approach.
 
 At a high level, when we think of binaries, we usually think of two kinds: executable binaries and shared libraries. As the name suggests, executable binaries can be executed directly from the command line or user interface. Shared libraries export functions that other binaries can use via static or dynamic linking. In some cases it’s also possible to execute shared libraries, such as by calling dynamic-link libraries (DLLs) on Windows with rundll32.
 
@@ -25,11 +31,23 @@ For example, in the early years of the Electron Node.js desktop application fram
 
 From a vulnerability researcher’s perspective, however, this blurring of lines opens up the range of targets to reverse engineer. Compared to pure assembly code, it’s relatively easier to decompile intermediate representations like Java bytecode and CIL. In fact, with the proper metadata, you can retrieve the near-original source code of these binaries. This does not even cover scripting languages like Node.js or Python, which can be packaged into binaries that run the embedded interpreter on stored scripts. Rather than decompiling machine code, reverse engineering these types of binaries involves unpacking and sometimes deobfuscating these scripts. After that, you can simply perform code review as usual.
 
-Additionally, there are many cross-interactions between these components. For example, a Node.js script could instantiate a WebAssembly binary module, or CIL bytecode could load unmanaged libraries. To maintain a bird’s-eye view of the various paths taken by the application logic, you need to understand the different types of binaries and the most effective ways to analyze them. Let’s dive in, starting with scripts. Scripts Script files are written in a programming language that can be executed directly by an interpreter without needing to compile a binary. Common scripting languages include JavaScript, Python, and Ruby. For example, in the Node.js environment, JavaScript scripts are executed by the V8 JavaScript engine outside of the browser.
+Additionally, there are many cross-interactions between these components. For example, a Node.js script could instantiate a WebAssembly binary module, or CIL bytecode could load unmanaged libraries. To maintain a bird’s-eye view of the various paths taken by the application logic, you need to understand the different types of binaries and the most effective ways to analyze them. Let’s dive in, starting with scripts.
+
+## Scripts
+
+
+
+Script files are written in a programming language that can be executed directly by an interpreter without needing to compile a binary. Common scripting languages include JavaScript, Python, and Ruby. For example, in the Node.js environment, JavaScript scripts are executed by the V8 JavaScript engine outside of the browser.
 
 However, this does not necessarily mean that the interpreter does not compile scripts at all. Many modern interpreters employ some form of justin-time or ahead-of-time compilation that occurs at execution time. This compiles the script into bytecode or machine code, which is more optimized and runs faster than if the script was interpreted.
 
-Some script-based executables may contain only the compiled bytecode instead of the original scripts. In other cases, the executables may contain scripts that are obfuscated or minified (minimized), increasing the difficulty of analyzing them. In the best-case scenario, the executable simply acts as a wrapper around the source code files and executes them with an embedded interpreter. In this section, you’ll explore these scenarios through two open source projects written in scripting languages and distributed as executables: DbGate, a Node.js Electron application, and Galaxy Attack, a Python PyInstaller application. Reverse Engineering Node.js Electron Applications These days, you’re likely to encounter at least one Node.js Electron application on a desktop environment, so it’s important to understand how to reverse engineer them. One of the most significant trends in modern application development is the growth of hybrid software that blends web and native solutions. Traditionally, native software built for desktops and servers was written in compiled languages like C++. Compiled languages run much faster than interpreted languages (like JavaScript and Python) due to compile-time optimizations and the ability to execute machine code directly rather than through an interpreter.
+Some script-based executables may contain only the compiled bytecode instead of the original scripts. In other cases, the executables may contain scripts that are obfuscated or minified (minimized), increasing the difficulty of analyzing them. In the best-case scenario, the executable simply acts as a wrapper around the source code files and executes them with an embedded interpreter. In this section, you’ll explore these scenarios through two open source projects written in scripting languages and distributed as executables: DbGate, a Node.js Electron application, and Galaxy Attack, a Python PyInstaller application.
+
+### Reverse Engineering Node.js Electron Applications
+
+
+
+These days, you’re likely to encounter at least one Node.js Electron application on a desktop environment, so it’s important to understand how to reverse engineer them. One of the most significant trends in modern application development is the growth of hybrid software that blends web and native solutions. Traditionally, native software built for desktops and servers was written in compiled languages like C++. Compiled languages run much faster than interpreted languages (like JavaScript and Python) due to compile-time optimizations and the ability to execute machine code directly rather than through an interpreter.
 
 However, the emergence of the powerful just-in-time compilation V8 engine in 2008 allowed web developers to run JavaScript with better performance. This was followed by the release of Node.js in 2009, which provided a server-side JavaScript runtime environment built on V8. Instead of running it only in the browser sandbox to add functionality to web pages, developers could now write JavaScript code to read and write files, make database queries, and execute other server-side functions.
 
@@ -182,6 +200,8 @@ The code does import a package from packages/api/dist/bundle.js in production �
 This is because DbGate uses Webpack and Rollup, module bundlers for JavaScript that combine various source code files into one or more minified output files that are more optimized for distribution. In the original DbGate source code, you can find the Webpack configuration files at packages/api/ webpack.config.js and the Rollup configuration file at packages/web/rollup.config .js. To go any further, you’ll need to somehow reverse the minification.
 
 ### Unpacking Source Maps
+
+
 
 Due to the minified output, it’s usually impossible to recover the original unpacked version of the code from a Webpack or Rollup output file. However, in some cases developers may configure these tools (and others, like Babel and TypeScript) to also output a source map file. JavaScript source maps are special files that map transformed source code files like minified Webpack output to the original source code, including the original directory structure. This enables easier debugging of JavaScript code during development.
 
@@ -361,6 +381,8 @@ Overall, the presence of source maps doesn’t automatically mean you can retrie
 
 ### Using Beautifiers on Minified Code
 
+
+
 A beautifier is a tool that formats code to be more human-readable, such as by adding consistent spacing and newlines. This makes it easier to analyze minified code, which by definition compresses the code as much as possible (such as by removing unnecessary spaces and newlines that an interpreter doesn’t need to parse the code).
 
 Returning to the extracted app source code archive files, you can find a different bundle.js file in packages/api/dist. Unlike the bundle file in packages/ web/public/build, it doesn’t come with a source map file to help you unpack it further. If you refer to the Webpack configuration for this bundle in the original source code at packages/api/webpack.config.js, you can see that the developer commented out an option that would have disabled minimization:
@@ -398,6 +420,8 @@ return errors.push(\`Error compilingmacro \${macro.name}:
 Notice the dangerous eval sink ❶, which executes its string argument as JavaScript. This could become an easy code injection vulnerability if the argument can be controlled by an attacker. Since Webpack does not obfuscate standard function names like eval by default, you can run automated code analysis tools to quickly flag such dangerous sinks in beautified code, especially when it’s difficult to manually review it yourself.
 
 ### Analyzing a Dangerous Sink
+
+
 
 Since compileMacroFunction appears in both the frontend and backend code and includes a dangerous sink, it’s worth digging into. Using the techniques you learned in the previous chapters, you can analyze the unpacked and beautified code to figure out whether it’s an exploitable vulnerability.
 
@@ -465,7 +489,13 @@ hasMultiColumnFilter
 
 Here, the frontend component defines a handleRunMacro function that takes a macro argument ❶, which is passed directly to runMacroOnChangeSet ❷. This function is triggered by the onRunMacro handler ❸, which is triggered when the user runs the macro from the frontend by clicking a button.
 
-This appears to be a viable sink-to-source path, but it isn’t a particularly exciting one. After all, if a user needs to enter the macro payload and click a button themselves to actually trigger this, then it’s more like a self-inflicted code execution requiring significant user interaction. Nevertheless, this might be a good place to start digging deeper for similar vulnerable code patterns. Reverse Engineering a Python Application In addition to Node.js Electron applications, applications in other programming languages, such as Python and Ruby, can also be bundled into executables. After all, one big advantage of scripting languages is portability; you need only a compatible interpreter to run most scripts on any platform. Electron applications are the most common, but it’s still useful to understand how to unpack some of these other types of applications, such as PyInstaller executables.
+This appears to be a viable sink-to-source path, but it isn’t a particularly exciting one. After all, if a user needs to enter the macro payload and click a button themselves to actually trigger this, then it’s more like a self-inflicted code execution requiring significant user interaction. Nevertheless, this might be a good place to start digging deeper for similar vulnerable code patterns.
+
+### Reverse Engineering a Python Application
+
+
+
+In addition to Node.js Electron applications, applications in other programming languages, such as Python and Ruby, can also be bundled into executables. After all, one big advantage of scripting languages is portability; you need only a compatible interpreter to run most scripts on any platform. Electron applications are the most common, but it’s still useful to understand how to unpack some of these other types of applications, such as PyInstaller executables.
 
 PyInstaller allows developers to bundle Python applications into a single package, such as a single-file executable. After executing the binary, PyInstaller starts a bootloader that unpacks compiled Python scripts (.pyc) and native libraries before running the main script with the bundled Python interpreter. This package is constructed in a fairly standard way, including a
 
@@ -627,7 +657,13 @@ return self.rect.collidepoint(pygame.mouse.get_pos())
 
 If you compare the output to the original source code file models/ button.py, you’ll find that there are only minor differences (such as an additional return None ❶) in the decompiled code. By repeating this process for the other compiled Python files extracted from the PyInstaller executable, you should be able to retrieve near-original source code.
 
-Although actual software distributed as PyInstaller executables is much rarer than Electron applications, working on this simple example helps illustrate some common patterns in reverse engineering software written in scripting languages. It’s impossible to completely remove the presence of source code, even if it’s been compiled, transpiled, or bundled in some way. However, the degree of lossiness can have a significant impact on the ease of analysis. Intermediate Representations In terms of abstraction, intermediate representations lie between machine code and the source code. As the name suggests, these are higher-level representations of source code that can be interpreted and executed by a runtime.
+Although actual software distributed as PyInstaller executables is much rarer than Electron applications, working on this simple example helps illustrate some common patterns in reverse engineering software written in scripting languages. It’s impossible to completely remove the presence of source code, even if it’s been compiled, transpiled, or bundled in some way. However, the degree of lossiness can have a significant impact on the ease of analysis.
+
+## Intermediate Representations
+
+
+
+In terms of abstraction, intermediate representations lie between machine code and the source code. As the name suggests, these are higher-level representations of source code that can be interpreted and executed by a runtime.
 
 There are several advantages to using an intermediate representation. For example, the runtime can take over many routine tasks, such as memory management, garbage collection, and exception handling, which can free developers to focus on simply building the application without needing to add all of this in their source code. Intermediate representations can also make it easier for runtimes to perform type checking or debugging, which makes a program more robust.
 
@@ -639,11 +675,17 @@ Finally, another characteristic of intermediate representation binaries is that 
 
 Intermediate representations are important to identify because that will allow you to apply a more straightforward means of reverse engineering and decompilation that provides more accurate output. The information preserved in terms of the expected argument types, classes, and variables is invaluable, and it can save you hours of analysis. However, you may also encounter a major challenge with obfuscation explicitly meant to prevent reverse engineering. This might force you to apply dynamic analysis strategies (which we will explore in the next chapter).
 
-As in the previous section, we’ll explore reverse engineering of intermediate representation binaries through two open source examples. In keeping with the theme of the last set of examples, they’re also a database client and a game, respectively. For C#, you’ll work on LiteDB Studio, and for Java, you’ll tackle Pixel Wheels. Common Language Runtime Assemblies The .NET open source developer platform is for building applications written in C#, F#, and Visual Basic. The key foundation of .NET is the Common Language Runtime, which runs Common Intermediate Language intermediate representation instructions. To actually execute the code, the CLR converts the CIL to processor-specific instructions using just-in-time or ahead-of-time compilation.
+As in the previous section, we’ll explore reverse engineering of intermediate representation binaries through two open source examples. In keeping with the theme of the last set of examples, they’re also a database client and a game, respectively. For C#, you’ll work on LiteDB Studio, and for Java, you’ll tackle Pixel Wheels.
+
+### Common Language Runtime Assemblies
+
+
+
+The .NET open source developer platform is for building applications written in C#, F#, and Visual Basic. The key foundation of .NET is the Common Language Runtime, which runs Common Intermediate Language intermediate representation instructions. To actually execute the code, the CLR converts the CIL to processor-specific instructions using just-in-time or ahead-of-time compilation.
 
 .NET binaries are distributed as assemblies, which can take the form of either.exe or.dll files. The assembly format is essentially an extension of the Portable Executable format and is encapsulated within the standard PE structure. After the PE headers, the binary contains CLR-specific data:
 
-### Assembly manifest Assembly metadata
+Assembly manifest Assembly metadata
 
 Type metadata Metadata tables that define the types and members
 
@@ -663,7 +705,7 @@ You can explore this by analyzing LiteDB Studio, a graphical interface for viewi
 
 Download the LiteDB Studio binary from https://github.com/mbdavid/
 
-### LiteDB.Studio/releases/download/v1.0.3/LiteDB.Studio.exe. You can use the
+LiteDB.Studio/releases/download/v1.0.3/LiteDB.Studio.exe. You can use the
 
 PE-Bear tool to view some of the properties of the assembly; download the latest release from https://github.com/hasherezade/pe-bear/releases.
 
@@ -799,13 +841,19 @@ A key piece of information here is the entry point ❶, which you can click in I
 
 One of the most useful features of ILSpy is the Analyze function, which you can access by right-clicking any member name. This brings up a tree containing the other members that use or are used by it, which is especially useful for sink-to-source analysis. For example, if you identify LiteDB.Studio .MainForm.ExecuteSql as a potential vulnerable sink, you can use the Analyze feature to find out that it’s used by five other methods. You can then follow the nested Used By tree until you reach a suitable ancestor.
 
-Of course, you aren’t restricted to ILSpy’s user interface. You can also right-click the assembly in the left sidebar and select Save Code to export the decompiled source code. From there, you can run automated code analysis tools or perform manual code review. You can also open the source code in an IDE that will provide similar analysis tools to ILSpy. Other decompilers, like JetBrains, dotPeek, and dnSpyEx, also come with debuggers to perform dynamic analysis of .NET assemblies. Java Bytecode Similar to the .NET Framework’s CIL, Java also uses an intermediate representation that gets executed by a common runtime—in this case, the JVM platform. Like CIL, Java bytecode uses a higher-level instruction set than machine code, but unlike CIL, Java bytecode also uses registers in the form of a local variable array. In practice, you’ll most often encounter Java binaries distributed as Java Archive files with the.jar extension.
+Of course, you aren’t restricted to ILSpy’s user interface. You can also right-click the assembly in the left sidebar and select Save Code to export the decompiled source code. From there, you can run automated code analysis tools or perform manual code review. You can also open the source code in an IDE that will provide similar analysis tools to ILSpy. Other decompilers, like JetBrains, dotPeek, and dnSpyEx, also come with debuggers to perform dynamic analysis of .NET assemblies.
+
+### Java Bytecode
+
+
+
+Similar to the .NET Framework’s CIL, Java also uses an intermediate representation that gets executed by a common runtime—in this case, the JVM platform. Like CIL, Java bytecode uses a higher-level instruction set than machine code, but unlike CIL, Java bytecode also uses registers in the form of a local variable array. In practice, you’ll most often encounter Java binaries distributed as Java Archive files with the.jar extension.
 
 Like .NET assemblies, JAR files bundle together bytecode (Java class files), resources, and metadata into a single file. However, while the PE forbe unpacked with any archive extraction program. This can make executing them a little less intuitive, as they must be run with the Java executable instead of executing them directly.
 
 You can observe some of the differences between CIL and Java bytecode by adapting the “Hello World” sample program to Java, as in Listing 4-10.
 
-### Hello.java class Hello {
+Hello.java class Hello {
 
 \`\`\`java
 public static void main(String[] args) {
@@ -1011,7 +1059,13 @@ StringBuilder;
 
 Without particular expertise in reading Java bytecode, you can still match up the output to the original source code. For example, the File.mkdirs method is invoked followed by an ifne condition jump instruction ❶, which corresponds to the if-else conditional in the source code. Eventually, the #38 ❷, meaning the string has index 38 in the pool, and called with the String Builder.append method.
 
-After decompiling the source code, you can analyze it by applying the code review strategies you learned in the previous chapters, with the caveat that you shouldn’t always take the decompiled output at face value. For example, if you perform attack surface analysis on the code, you may notice an interesting RemoteInput class in com/badlogic/gdx/input/RemoteInput.java that opens the default port 8190. However, this code is not actually used elsewhere in the application, possibly because the developer decided not to enable the remote play feature. Machine Code Machine code is the lowest-level abstraction among the three binary categories explored in this chapter. Like binaries in general, even machine code binaries are not created or compiled equally. Programming languages such as C++, Golang, and Rust compile to machine code in different ways, and these differences can significantly affect the ease of reverse engineering them.
+After decompiling the source code, you can analyze it by applying the code review strategies you learned in the previous chapters, with the caveat that you shouldn’t always take the decompiled output at face value. For example, if you perform attack surface analysis on the code, you may notice an interesting RemoteInput class in com/badlogic/gdx/input/RemoteInput.java that opens the default port 8190. However, this code is not actually used elsewhere in the application, possibly because the developer decided not to enable the remote play feature.
+
+## Machine Code
+
+
+
+Machine code is the lowest-level abstraction among the three binary categories explored in this chapter. Like binaries in general, even machine code binaries are not created or compiled equally. Programming languages such as C++, Golang, and Rust compile to machine code in different ways, and these differences can significantly affect the ease of reverse engineering them.
 
 For now, instead of working with actual software written by other developers, you can explore these differences up close by tweaking various compiler settings yourself.
 
@@ -1069,7 +1123,13 @@ You may notice that instead of printf, the pseudocode uses puts ❶. This is not
 
 When reverse engineering such binaries, you’ll be toggling regularly between the text and graph views of assembly code and pseudocode. You’ll also reference metadata, if any, that is sometimes compiled into these binaries, depending on the compiler options.
 
-In the next sections, we’ll quickly examine how different compilation methods affect the difficulty of reverse-engineering machine code binaries. Statically Linked A statically linked binary is compiled with all the libraries it uses, instead of loading external libraries from the system at runtime. There are several advantages and disadvantages to this approach. On one hand, it makes the binary portable, since it can be executed independently without depending on external libraries to be installed on the operating system. On the other hand, it creates a much larger binary because more machine code must be included in the output.
+In the next sections, we’ll quickly examine how different compilation methods affect the difficulty of reverse-engineering machine code binaries.
+
+### Statically Linked
+
+
+
+A statically linked binary is compiled with all the libraries it uses, instead of loading external libraries from the system at runtime. There are several advantages and disadvantages to this approach. On one hand, it makes the binary portable, since it can be executed independently without depending on external libraries to be installed on the operating system. On the other hand, it creates a much larger binary because more machine code must be included in the output.
 
 You can test this with a Golang implementation of “Hello World,” since Golang compiles statically linked binaries by default: hello-world.go package main
 
@@ -1136,7 +1196,13 @@ return;
 }
 \`\`\`
 
-While the binary does the exact same thing as the C “Hello World” example, the machine code produced by the Golang compiler is harder for Ghidra to decipher. This is because Go binaries are compiled with the Go runtime, which performs additional functions such as garbage collection and stack management. Additionally, you may notice that the final output includes fmt.Fprintln instead of Println ❶. This is because in the fmt package, Println is a wrapper around the Fprintln function, so the compiler optimizes it away, similar to what happened with printf and puts earlier. Dynamically Linked In contrast to statically linked binaries, dynamically linked binaries are compiled with information about the libraries they depend on, but not the actual libraries themselves. The operating system parses this information and loads the libraries in memory at runtime. As a quick comparison, check the dynamic symbol table for the C “Hello World” binary using the dynamic
+While the binary does the exact same thing as the C “Hello World” example, the machine code produced by the Golang compiler is harder for Ghidra to decipher. This is because Go binaries are compiled with the Go runtime, which performs additional functions such as garbage collection and stack management. Additionally, you may notice that the final output includes fmt.Fprintln instead of Println ❶. This is because in the fmt package, Println is a wrapper around the Fprintln function, so the compiler optimizes it away, similar to what happened with printf and puts earlier.
+
+### Dynamically Linked
+
+
+
+In contrast to statically linked binaries, dynamically linked binaries are compiled with information about the libraries they depend on, but not the actual libraries themselves. The operating system parses this information and loads the libraries in memory at runtime. As a quick comparison, check the dynamic symbol table for the C “Hello World” binary using the dynamic
 
 \`\`\`bash
 $ objdump -T hello-world
@@ -1164,7 +1230,13 @@ puts@@GLIBC_2.2.5
 <EXTERNAL>::puts
 \`\`\`
 
-Complex software often contains more than one binary, including multiple executables and libraries. As such, you may find yourself jumping between various files as you reverse engineer functions that are implemented in one library and called in another library or executable. Stripped Sometimes, to save space or to even to obstruct reverse engineering, developers may opt to strip a binary of debugging-related information, including the symbol table. With the Golang compiler, you can do so by passing the -s flag (which omits symbol table and debug information) and the -w flag (which omits the Debugging With Attributed Record Formats [DWARF] symbol table) to the linker via the -ldflags option.
+Complex software often contains more than one binary, including multiple executables and libraries. As such, you may find yourself jumping between various files as you reverse engineer functions that are implemented in one library and called in another library or executable.
+
+### Stripped
+
+
+
+Sometimes, to save space or to even to obstruct reverse engineering, developers may opt to strip a binary of debugging-related information, including the symbol table. With the Golang compiler, you can do so by passing the -s flag (which omits symbol table and debug information) and the -w flag (which omits the Debugging With Attributed Record Formats [DWARF] symbol table) to the linker via the -ldflags option.
 
 Compile the “Hello World” executable accordingly and note the output when you try to dump the symbols:
 
@@ -1176,11 +1248,23 @@ SYMBOL TABLE:
 no symbols
 \`\`\`
 
-To see how this affects your reverse engineering process, analyze the binary in the Ghidra CodeBrowser. CodeBrowser jumps to the default entry point that initializes the Go runtime instead of jumping straight to the main function because it can no longer reference the symbol for the main function. Stripped Golang binaries still include the actual function names in a separate data structure, so it’s possible to restore the symbol names using a script; however, this isn’t always an option for other programming languages.
+To see how this affects your reverse engineering process, analyze the binary in the Ghidra CodeBrowser. CodeBrowser jumps to the default entry point that initializes the Go runtime instead of jumping straight to the main function because it can no longer reference the symbol for the main function.
+
+### Stripped
+
+
+
+Golang binaries still include the actual function names in a separate data structure, so it’s possible to restore the symbol names using a script; however, this isn’t always an option for other programming languages.
 
 For now, you can quickly jump to the main function by going to the same virtual address as the one for the main function in the unstripped binary. Simply run objdump -t hello-world | grep main.main to get the virtual address, then use the G keyboard shortcut in CodeBrowser and go to that address. Other than the function names, both the assembly and the pseudocode should match the unstripped binary.
 
-In short, while stripped binaries can present a significant challenge to reverse engineering, it’s still possible to reconstruct the symbol names, either with a script (depending on the compiler) or simply based on what the machine code does. The latter approach requires a good grasp of assembly and the experience to quickly recognize common patterns in standard library functions. Beyond that, you can also look out for logging or error messages that provide more insight into what a particular function does or even contain the name of the function. Packed To reduce the size of executables further, developers may sometimes use a packer. Packers compress programs into self-contained executables that dynamically unpack, decompress, and execute the original files. The Ultimate Packer for eXecutables (UPX) is a commonly used packer that you can download from https://github.com/upx/upx/releases or install via various package managers.
+In short, while stripped binaries can present a significant challenge to reverse engineering, it’s still possible to reconstruct the symbol names, either with a script (depending on the compiler) or simply based on what the machine code does. The latter approach requires a good grasp of assembly and the experience to quickly recognize common patterns in standard library functions. Beyond that, you can also look out for logging or error messages that provide more insight into what a particular function does or even contain the name of the function.
+
+### Packed
+
+
+
+To reduce the size of executables further, developers may sometimes use a packer. Packers compress programs into self-contained executables that dynamically unpack, decompress, and execute the original files. The Ultimate Packer for eXecutables (UPX) is a commonly used packer that you can download from https://github.com/upx/upx/releases or install via various package managers.
 
 After downloading UPX, run it on the original Golang “Hello World” binary with upx -o hello-world-packed hello-world. According to the output, this achieves a rather impressive compression ratio of about 60 percent:
 
@@ -1219,7 +1303,13 @@ The most important step in dealing with a packed binary is to first recwas used.
 0000013003 3e d8 d7 de 00 06 1e04 4f 40 00 40 0f 88 01|.>.......O@.@...|
 \`\`\`
 
-Fortunately, UPX allows you to easily unpack UPX-packed binaries via the -d command line option (enter upx -d hello-world-packed to try it for yourself). Some packers and obfuscators deploy techniques that make it difficult to reverse engineer, such as encrypting data with randomized values, and may require you to dump the unpacked and decrypted bytes from memory or analyze the unpacking routine in detail. While you’ll encounter this more commonly with malware, it helps to be prepared to recognize a situation where a packer has been used and to know how to approach such binaries. Summary In this chapter, you navigated a wide range of binaries across different categories, including scripts, intermediate representations, and machine code. You also reverse engineered simple examples of each type with appropriate tools and techniques.
+Fortunately, UPX allows you to easily unpack UPX-packed binaries via the -d command line option (enter upx -d hello-world-packed to try it for yourself). Some packers and obfuscators deploy techniques that make it difficult to reverse engineer, such as encrypting data with randomized values, and may require you to dump the unpacked and decrypted bytes from memory or analyze the unpacking routine in detail. While you’ll encounter this more commonly with malware, it helps to be prepared to recognize a situation where a packer has been used and to know how to approach such binaries.
+
+## Summary
+
+
+
+In this chapter, you navigated a wide range of binaries across different categories, including scripts, intermediate representations, and machine code. You also reverse engineered simple examples of each type with appropriate tools and techniques.
 
 As you target larger and more complex software, like firmware, you may need to juggle multiple types of binaries. For example, an Android application written in JavaScript (React Native) may call a native module compiled from Java, which in turn can call C++ libraries via the Java Native Interface. This is why it’s essential to build breadth rather than focus too much on
 

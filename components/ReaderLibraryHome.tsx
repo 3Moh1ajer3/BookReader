@@ -19,19 +19,22 @@ import {
   User,
   Cloud,
   ShieldCheck,
+  Search,
   Sliders,
   X,
   List,
   Sparkles,
   ChevronLeft,
 } from "lucide-react";
+import { groupBooks } from "@/lib/bookCatalog";
 import { RohamUser } from "@/lib/authSync";
 
 interface ReaderLibraryHomeProps {
   book: Book;
+  books: Book[];
   preferences: ReaderPreferences;
   onUpdatePreferences: (prefs: Partial<ReaderPreferences>) => void;
-  onSelectBook: () => void;
+  onSelectBook: (bookId: string) => void;
   onBackToPortal: () => void;
   onOpenToc?: () => void;
   onOpenSettings: () => void;
@@ -43,6 +46,7 @@ interface ReaderLibraryHomeProps {
   currentUser?: RohamUser | null;
   onOpenAuth?: () => void;
   onOpenAdmin?: () => void;
+  onOpenSearch?: (trigger?: HTMLElement | null) => void;
 }
 
 const toPersianDigits = (num: number | string): string => {
@@ -52,6 +56,7 @@ const toPersianDigits = (num: number | string): string => {
 
 export const ReaderLibraryHome: React.FC<ReaderLibraryHomeProps> = ({
   book,
+  books,
   preferences,
   onUpdatePreferences,
   onSelectBook,
@@ -66,7 +71,9 @@ export const ReaderLibraryHome: React.FC<ReaderLibraryHomeProps> = ({
   currentUser,
   onOpenAuth,
   onOpenAdmin,
+  onOpenSearch,
 }) => {
+  const library = groupBooks(books, book.id);
   const [mobileQuickSheetOpen, setMobileQuickSheetOpen] = useState(false);
 
   const cycleTheme = () => {
@@ -88,12 +95,12 @@ export const ReaderLibraryHome: React.FC<ReaderLibraryHomeProps> = ({
     }
   };
 
-  const totalReadingMinutes = book.chapters.reduce((sum, ch) => sum + ch.readingTimeMinutes, 0);
+
 
   return (
     <div
       id="reader-library-home"
-      className="min-h-screen flex flex-col transition-colors duration-200"
+      className="min-h-screen min-h-dvh flex flex-col transition-colors duration-200"
       style={{
         backgroundColor: "var(--bg-reader)",
         color: "var(--text-main)",
@@ -101,7 +108,7 @@ export const ReaderLibraryHome: React.FC<ReaderLibraryHomeProps> = ({
       }}
     >
       {/* Header: Responsive Split (Clean on Mobile, Full Toolbar on Desktop) */}
-      <header className="sticky top-0 z-40 w-full backdrop-blur-md border-b transition-colors border-slate-200/90 dark:border-slate-800/90 bg-white/95 dark:bg-slate-950/95 shadow-xs">
+      <header className="sticky top-0 z-40 w-full backdrop-blur-md border-b transition-colors border-slate-200/90 dark:border-slate-800/90 bg-white/95 dark:bg-slate-950/95 shadow-xs" style={{ paddingTop: "env(safe-area-inset-top)" }}>
         {/* Desktop Header (>= 768px) */}
         <div className="hidden md:flex max-w-7xl mx-auto px-6 h-16 items-center justify-between gap-3">
           {/* Right: Back to Main Website + Title */}
@@ -138,6 +145,17 @@ export const ReaderLibraryHome: React.FC<ReaderLibraryHomeProps> = ({
               >
                 <List className="w-3.5 h-3.5 text-emerald-600 dark:text-emerald-400" />
                 <span>فهرست فصل‌ها</span>
+              </button>
+            )}
+
+            {onOpenSearch && (
+              <button
+                onClick={event => onOpenSearch(event.currentTarget)}
+                aria-label="جستجو در سایت و کتابخانه"
+                title="جستجوی یکپارچه · Ctrl+K"
+                className="p-2 rounded-xl hover:bg-slate-100 dark:hover:bg-slate-800 text-slate-700 dark:text-slate-200 transition-colors cursor-pointer"
+              >
+                <Search className="w-4 h-4 text-emerald-600 dark:text-emerald-400" />
               </button>
             )}
 
@@ -216,39 +234,37 @@ export const ReaderLibraryHome: React.FC<ReaderLibraryHomeProps> = ({
         </div>
 
         {/* Mobile Header (< 768px): Sleek, Uncluttered & Ergonomic */}
-        <div className="flex md:hidden h-14 px-3 items-center justify-between gap-2 w-full">
-          {/* Right: Compact Roham Portal Button */}
+        <div className="flex md:hidden h-14 px-2.5 items-center gap-2 w-full">
           <button
             onClick={onBackToPortal}
-            className="flex items-center gap-1.5 px-2.5 py-1.5 rounded-xl bg-slate-900 border border-emerald-500/40 text-emerald-400 font-bold text-xs shrink-0 cursor-pointer shadow-xs active:scale-95 transition-transform"
+            aria-label="بازگشت به سایت اصلی رهام"
+            className="h-10 w-10 rounded-xl grid place-items-center bg-slate-900 border border-emerald-500/40 text-emerald-400 shrink-0 cursor-pointer shadow-xs active:scale-95 transition-transform"
             title="بازگشت به سایت اصلی رهام"
           >
-            <Shield className="w-3.5 h-3.5 text-emerald-400" />
-            <span className="font-mono text-[11px] font-black tracking-wider">ROHAM</span>
-            <span className="text-[10px] text-slate-400">· سایت</span>
+            <Shield className="w-4 h-4 text-emerald-400" />
           </button>
 
-          {/* Center: Clean Title */}
-          <div className="flex items-center gap-1.5 truncate px-1 text-center justify-center flex-1 min-w-0">
-            <BookOpen className="w-4 h-4 text-emerald-600 dark:text-emerald-400 shrink-0" />
-            <span className="text-xs font-bold text-slate-800 dark:text-slate-100 truncate">
-              کتابخانه پژوهش
-            </span>
+          <div className="flex-1 min-w-0 px-1">
+            <span className="block truncate text-[9px] leading-3 text-slate-500 dark:text-slate-400">کتابخوان تخصصی رهام</span>
+            <span className="block truncate text-xs leading-4 font-bold text-slate-800 dark:text-slate-100">کتابخانه پژوهش</span>
           </div>
 
-          {/* Left: Theme Button + Mobile Quick Tools Sheet Trigger */}
           <div className="flex items-center gap-1 shrink-0">
-            <button
-              onClick={cycleTheme}
-              className="p-2 rounded-xl hover:bg-slate-100 dark:hover:bg-slate-800 transition-colors cursor-pointer"
-              title={`تغییر تم (فعلی: ${preferences.theme})`}
-            >
-              {getThemeIcon()}
-            </button>
+            {onOpenSearch && (
+              <button
+                onClick={event => onOpenSearch(event.currentTarget)}
+                aria-label="جستجو در سایت و کتابخانه"
+                title="جستجوی یکپارچه · Ctrl+K"
+                className="h-10 w-10 rounded-xl grid place-items-center text-emerald-700 dark:text-emerald-300 hover:bg-slate-100 dark:hover:bg-slate-800 transition-colors cursor-pointer"
+              >
+                <Search className="w-4 h-4" />
+              </button>
+            )}
 
             <button
               onClick={() => setMobileQuickSheetOpen(true)}
-              className="relative p-2 rounded-xl bg-slate-100 dark:bg-slate-800 text-slate-700 dark:text-slate-200 border border-slate-200/80 dark:border-slate-700/80 cursor-pointer active:scale-95 transition-all"
+              aria-label="باز کردن ابزارهای کتابخانه"
+              className="relative h-10 w-10 rounded-xl grid place-items-center bg-slate-100 dark:bg-slate-800 text-slate-700 dark:text-slate-200 border border-slate-200/80 dark:border-slate-700/80 cursor-pointer active:scale-95 transition-all"
               title="ابزارهای مطالعه و تنظیمات"
             >
               <Sliders className="w-4 h-4 text-emerald-600 dark:text-emerald-400" />
@@ -261,7 +277,7 @@ export const ReaderLibraryHome: React.FC<ReaderLibraryHomeProps> = ({
       </header>
 
       {/* Main Content Area (Extra padding bottom for mobile sticky action bar) */}
-      <main className="flex-1 max-w-4xl w-full mx-auto px-4 sm:px-8 py-8 sm:py-12 space-y-8 pb-32 md:pb-16">
+      <main className="flex-1 max-w-4xl w-full mx-auto px-4 sm:px-8 py-5 sm:py-12 space-y-6 sm:space-y-8 pb-32 md:pb-16">
         {/* Simple Library Header in Reader Format */}
         <div className="pb-5 border-b border-slate-200 dark:border-slate-800 space-y-2">
           <div className="flex items-center justify-between text-xs text-slate-500 dark:text-slate-400">
@@ -269,9 +285,9 @@ export const ReaderLibraryHome: React.FC<ReaderLibraryHomeProps> = ({
               <BookOpen className="w-4 h-4" />
               کتابخانه کتابخوان هوشمند
             </span>
-            <span>۱ کتاب مرجع موجود</span>
+            <span>{toPersianDigits(new Set(books.map(item => item.workId || item.id)).size)} کتاب · {toPersianDigits(books.length)} نسخه</span>
           </div>
-          <h1 className="text-2xl sm:text-3xl font-extrabold text-slate-900 dark:text-white leading-tight">
+          <h1 className="text-xl sm:text-3xl font-extrabold text-slate-900 dark:text-white leading-tight">
             کتابخانه تخصصی و مطالعه پژوهش‌ها
           </h1>
           <p className="text-xs sm:text-sm text-slate-600 dark:text-slate-400 leading-relaxed">
@@ -279,68 +295,17 @@ export const ReaderLibraryHome: React.FC<ReaderLibraryHomeProps> = ({
           </p>
         </div>
 
-        {/* Feature Book Card */}
-        <div
-          id="reader-library-book-card"
-          onClick={onSelectBook}
-          role="button"
-          tabIndex={0}
-          onKeyDown={(e) => {
-            if (e.key === "Enter" || e.key === " ") {
-              e.preventDefault();
-              onSelectBook();
-            }
-          }}
-          className="group rounded-2xl bg-white/80 dark:bg-slate-900/80 border border-slate-200/90 dark:border-slate-800 hover:border-emerald-500 dark:hover:border-emerald-500/70 p-5 sm:p-7 shadow-sm hover:shadow-md transition-all cursor-pointer space-y-6"
-        >
-          <div className="flex flex-col sm:flex-row items-start gap-5">
-            {/* Book Spine / Cover */}
-            <div className="w-20 h-28 sm:w-28 sm:h-36 rounded-xl bg-gradient-to-br from-slate-900 via-emerald-950 to-slate-900 border border-emerald-500/30 flex flex-col items-center justify-between p-3.5 text-white shrink-0 shadow-sm mx-auto sm:mx-0">
-              <span className="text-[9px] font-mono text-emerald-400 tracking-wider">ZERO DAY</span>
-              <BookOpen className="w-8 h-8 text-emerald-400 group-hover:scale-110 transition-transform" />
-              <span className="text-[9px] font-mono text-slate-300">EN / FA</span>
-            </div>
-
-            {/* Book Info */}
-            <div className="space-y-3 flex-1 min-w-0 text-right">
-              <div className="flex flex-wrap items-center gap-2 text-[11px]">
-                <span className="px-2.5 py-0.5 rounded-md bg-emerald-50 dark:bg-emerald-950/60 text-emerald-700 dark:text-emerald-300 border border-emerald-200 dark:border-emerald-800/60 font-semibold">
-                  مقدمه + فصل ۰ تا ۱۰ + منابع
-                </span>
-                <span className="px-2.5 py-0.5 rounded-md bg-slate-100 dark:bg-slate-800 text-slate-600 dark:text-slate-300 flex items-center gap-1">
-                  <Languages className="w-3 h-3 text-emerald-600 dark:text-emerald-400" />
-                  <span>دوزبانه (فارسی و انگلیسی)</span>
-                </span>
-                <span className="px-2.5 py-0.5 rounded-md bg-slate-100 dark:bg-slate-800 text-slate-600 dark:text-slate-300 flex items-center gap-1">
-                  <Clock className="w-3 h-3" />
-                  <span>{toPersianDigits(totalReadingMinutes)} دقیقه مطالعه</span>
-                </span>
-              </div>
-
-              <h2 className="text-xl sm:text-2xl font-extrabold text-slate-900 dark:text-white group-hover:text-emerald-600 dark:group-hover:text-emerald-400 transition-colors leading-snug">
-                از روز صفر تا روز صفر: راهنمای عملی پژوهش آسیب‌پذیری
-              </h2>
-
-              <div className="text-xs font-mono text-slate-500 dark:text-slate-400" style={{ direction: "ltr", textAlign: "right" }}>
-                From Day Zero to Zero Day — Eugene Lim (&quot;Spaceraccoon&quot;)
-              </div>
-
-              <p className="text-xs sm:text-sm text-slate-600 dark:text-slate-300 leading-relaxed">
-                متن کامل کتاب مرجع کشف آسیب‌پذیری‌های روز صفر، تحلیل جریان داده (Taint Analysis)، مهندسی معکوس با Ghidra، شبیه‌سازی با Qiling، تحلیل نمادین با angr و فازینگ پیشرفته با AFL++ و boofuzz همراه با ترجمه فارسی و قابلیت ترجمه آنی واژگان.
-              </p>
-            </div>
-          </div>
-
-          {/* Action Row */}
-          <div className="pt-4 border-t border-slate-100 dark:border-slate-800/80 flex flex-col sm:flex-row items-stretch sm:items-center justify-between gap-3">
-            <span className="text-xs text-slate-500 dark:text-slate-400 text-center sm:text-right">
-              تغییر زبان (فارسی / انگلیسی) در داخل کتاب از نوار بالا امکان‌پذیر است
-            </span>
-            <span className="h-11 px-5 rounded-xl bg-emerald-600 group-hover:bg-emerald-500 text-white font-bold text-xs flex items-center justify-center gap-2 shadow-xs transition-all shrink-0">
-              <span>ورود به کتاب و مطالعه فصل‌ها</span>
-              <ArrowLeft className="w-4 h-4 group-hover:-translate-x-1 transition-transform" />
-            </span>
-          </div>
+        <div className={`grid gap-3 sm:gap-5 ${library.length > 1 ? "sm:grid-cols-2" : ""}`}>
+          {library.map(({ book: item, workId, editions }) => <button key={workId} onClick={() => onSelectBook(item.id)} className="text-right p-4 sm:p-5 rounded-2xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900 hover:border-emerald-500 space-y-2.5 sm:space-y-3 transition-colors">
+            <div className={`rounded-xl bg-gradient-to-br ${item.coverGradient} h-20 sm:h-24 text-white flex items-center justify-center`}><BookOpen className="w-9 h-9" /></div>
+            <h2 dir="auto" className="font-bold text-lg">{item.title}</h2>
+            <p dir="auto" className="text-xs text-slate-500">{item.author} · {item.editionLabel || item.language.toUpperCase()}</p>
+            <p dir="auto" className="text-sm text-slate-600 dark:text-slate-300 line-clamp-3">{item.description}</p>
+            <p className="text-xs text-slate-500">{toPersianDigits(item.chapters.length)} بخش · {toPersianDigits(item.chapters.reduce((sum, ch) => sum + ch.readingTimeMinutes, 0))} دقیقه</p>
+            <p className="text-xs text-slate-500">{editions.map(edition => edition.editionLabel || edition.language.toUpperCase()).join(" · ")}</p>
+            <p className="text-xs text-slate-500">زبان و ترجمه را داخل کتاب انتخاب کنید.</p>
+            <span className="text-emerald-600 font-semibold text-sm">باز کردن کتاب ←</span>
+          </button>)}
         </div>
 
         {/* Dedicated Bottom Navigation Bar (Matching ChapterBottomBar format) */}
@@ -351,7 +316,7 @@ export const ReaderLibraryHome: React.FC<ReaderLibraryHomeProps> = ({
           <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
             {/* Primary Action Button */}
             <button
-              onClick={onSelectBook}
+              onClick={() => onSelectBook(book.id)}
               className="h-12 px-4 rounded-xl bg-emerald-600 hover:bg-emerald-500 text-white font-bold text-sm shadow-sm transition-all flex items-center justify-center gap-2 cursor-pointer text-center"
             >
               <BookOpen className="w-4 h-4 shrink-0" />
@@ -399,7 +364,7 @@ export const ReaderLibraryHome: React.FC<ReaderLibraryHomeProps> = ({
       </main>
 
       {/* Mobile Sticky Bottom Floating Action Bar (< 768px) */}
-      <div className="md:hidden fixed bottom-0 left-0 right-0 z-30 p-3 bg-white/95 dark:bg-slate-950/95 backdrop-blur-md border-t border-slate-200/90 dark:border-slate-800 shadow-xl">
+      <div className="md:hidden fixed bottom-0 left-0 right-0 z-30 px-3 pt-3 pb-[calc(0.75rem+env(safe-area-inset-bottom))] bg-white/95 dark:bg-slate-950/95 backdrop-blur-md border-t border-slate-200/90 dark:border-slate-800 shadow-xl">
         <div className="max-w-md mx-auto grid grid-cols-2 gap-2">
           {onOpenToc && (
             <button
@@ -412,7 +377,7 @@ export const ReaderLibraryHome: React.FC<ReaderLibraryHomeProps> = ({
           )}
 
           <button
-            onClick={onSelectBook}
+            onClick={() => onSelectBook(book.id)}
             className={`${
               onOpenToc ? "" : "col-span-2"
             } h-11 px-3 rounded-xl bg-emerald-600 text-white font-bold text-xs flex items-center justify-center gap-1.5 shadow-sm active:scale-95 transition-transform`}
@@ -435,8 +400,11 @@ export const ReaderLibraryHome: React.FC<ReaderLibraryHomeProps> = ({
 
           {/* Sheet Modal */}
           <div
-            className="relative z-10 w-full max-w-lg mx-auto bg-white dark:bg-slate-900 rounded-t-3xl border-t border-slate-200 dark:border-slate-800 p-5 shadow-2xl space-y-4 max-h-[85vh] overflow-y-auto"
+            className="relative z-10 w-full max-w-lg mx-auto bg-white dark:bg-slate-900 rounded-t-3xl border-t border-slate-200 dark:border-slate-800 px-5 pt-5 pb-[calc(1.25rem+env(safe-area-inset-bottom))] shadow-2xl space-y-4 max-h-[88dvh] overflow-y-auto overscroll-contain"
             style={{ direction: "rtl" }}
+            role="dialog"
+            aria-modal="true"
+            aria-label="ابزارهای مطالعه و تنظیمات"
           >
             {/* Header */}
             <div className="flex items-center justify-between pb-3 border-b border-slate-100 dark:border-slate-800">
@@ -448,6 +416,7 @@ export const ReaderLibraryHome: React.FC<ReaderLibraryHomeProps> = ({
               </div>
               <button
                 onClick={() => setMobileQuickSheetOpen(false)}
+                aria-label="بستن ابزارهای کتابخانه"
                 className="p-1.5 rounded-lg hover:bg-slate-100 dark:hover:bg-slate-800 text-slate-400 hover:text-slate-600 dark:hover:text-slate-200 cursor-pointer"
               >
                 <X className="w-4 h-4" />

@@ -10,9 +10,21 @@ export const CHAPTER_9: Chapter = {
 
 Consider the wide range of vulnerability research targets you can encounter today: Golang network protocol servers, Electron desktop clients, Kotlin Android applications, and so on. While traditional white-box fuzzing of compiled binaries has its place, it’s unlikely that you’ll always have the luxury of access to source code. However, the main idea of fuzzing to generate unexpected inputs that trigger vulnerabilities holds even in blackbox scenarios. By expanding your set of target results beyond just crashes and hangs, you can also achieve other goals, such as bypassing a sanitizing tool or finding an instance of SQL injection.
 
-In this chapter, you’ll learn to fuzz three types of targets. First, you’ll use AFL++ Frida mode to dynamically instrument and fuzz LibreDWG from a closed source perspective. Next, you’ll fuzz managed memory binaries with Jazzer for Java and Golang’s built-in fuzzing feature to discover vulnerabilities other than the usual memory corruption bugs found by fuzzing. Finally, you’ll fuzz non-binary file formats using dictionaries, grammars, and intermediate representations to find vulnerabilities in syntactic and semantic parsing targets. These cases generally fall outside the traditional white-box compiled machine code fuzzing targets, but recently they’ve begun to gain more attention from fuzzer developers. By the end of this chapter, you’ll have built a comprehensive toolkit for fuzzing a wide array of targets across multiple programming languages and formats. Closed Source Binaries When dealing with proprietary software, it’s unlikely that you will have access to the source code. Ironically, closed source targets whose source code isn’t published may contain more vulnerabilities than targets whose source code is freely available, because they’re less likely to have been tested by other researchers. This leads to “insecurity through obscurity” (a play on the flawed and oft-criticized “security through obscurity” cybersecurity principle), as a lack of visibility allows vulnerable code to persist in the software. While some closed source targets are properly hardened and there are numerous insecure, poorly maintained open source projects, the “insecurity through obscurity” rule frequently holds true.
+In this chapter, you’ll learn to fuzz three types of targets. First, you’ll use AFL++ Frida mode to dynamically instrument and fuzz LibreDWG from a closed source perspective. Next, you’ll fuzz managed memory binaries with Jazzer for Java and Golang’s built-in fuzzing feature to discover vulnerabilities other than the usual memory corruption bugs found by fuzzing. Finally, you’ll fuzz non-binary file formats using dictionaries, grammars, and intermediate representations to find vulnerabilities in syntactic and semantic parsing targets. These cases generally fall outside the traditional white-box compiled machine code fuzzing targets, but recently they’ve begun to gain more attention from fuzzer developers. By the end of this chapter, you’ll have built a comprehensive toolkit for fuzzing a wide array of targets across multiple programming languages and formats.
 
-Many of the fuzzers that target closed source binaries use dynamic instrumentation to enable coverage-guided fuzzing. However, this comes with some compromises, such as speed. You can study these trade-offs in AFL++’s multiple binary-only fuzzing modes. By default, if you followed the standard installation instructions at https://github.com/AFLplusplus/AFLplusplus/blob/ stable/docs/INSTALL.md, you should have already built and installed a version of AFL++ with support for QEMU and Frida modes. QEMU Mode AFL++’s primary binary-only fuzzing mode is QEMU mode. It uses QEMU’s user space emulator, which doesn’t attempt to emulate a full system but instead translates system calls and instructions to run a single binary compiled for another processor. QEMU should already be included in your initial AFL++ installation, but if it isn’t, refer to the documentation at https://github .com/AFLplusplus/AFLplusplus/blob/stable/qemu_mode/README.md to set it up.
+## Closed Source Binaries
+
+
+
+When dealing with proprietary software, it’s unlikely that you will have access to the source code. Ironically, closed source targets whose source code isn’t published may contain more vulnerabilities than targets whose source code is freely available, because they’re less likely to have been tested by other researchers. This leads to “insecurity through obscurity” (a play on the flawed and oft-criticized “security through obscurity” cybersecurity principle), as a lack of visibility allows vulnerable code to persist in the software. While some closed source targets are properly hardened and there are numerous insecure, poorly maintained open source projects, the “insecurity through obscurity” rule frequently holds true.
+
+Many of the fuzzers that target closed source binaries use dynamic instrumentation to enable coverage-guided fuzzing. However, this comes with some compromises, such as speed. You can study these trade-offs in AFL++’s multiple binary-only fuzzing modes. By default, if you followed the standard installation instructions at https://github.com/AFLplusplus/AFLplusplus/blob/ stable/docs/INSTALL.md, you should have already built and installed a version of AFL++ with support for QEMU and Frida modes.
+
+### QEMU Mode
+
+
+
+AFL++’s primary binary-only fuzzing mode is QEMU mode. It uses QEMU’s user space emulator, which doesn’t attempt to emulate a full system but instead translates system calls and instructions to run a single binary compiled for another processor. QEMU should already be included in your initial AFL++ installation, but if it isn’t, refer to the documentation at https://github .com/AFLplusplus/AFLplusplus/blob/stable/qemu_mode/README.md to set it up.
 
 To practice fuzzing with QEMU mode, you can fuzz NConvert, a command line batch utility for parsing and converting images. NConvert is freeware but not open source, so you have to use a binary-only approach. Version 7.136 of NConvert has multiple disclosed memory corruption vulnerabilities (including CVE-2023-43250, CVE-2023-43251, and CVE-2023- 43252). In particular, the vulnerabilities occurred when converting TIFF files, which suggests that this may be a weak spot in its development.
 
@@ -30,7 +42,13 @@ $ afl-fuzz ❶ -c nconvert -Q -i fuzz-in -o fuzz-out -- ./nconvert -out tiff @@
 
 In addition to the -Q option flag to run in QEMU mode, you can enable CMPLOG mode with the -c option ❶. As the name suggests, CMPLOG mode logs CMP instructions to identify magic byte checks and try to pass them. This can greatly improve fuzzing of binary file formats and reduce fuzz blockers.
 
-Unsurprisingly, AFL++ may report that execution speed is slow. Stability isn’t perfect, but as long as it’s above 80 percent you should still be able to find bugs successfully. Adding coverage-guided fuzzing for closed source binaries also represents a major leap forward in overall effectiveness compared to “dumb” fuzzing. Fuzz NConvert for long enough, and you’ll find new crashes caused by buffer overflows. Frida Mode While AFL++ recommends QEMU mode as the “native” solution for binaryonly targets, Frida mode is a newer alternative that introduces additional features, including scripting. It can work in other environments that support Frida too, such as Android devices, which allows for more realistic fuzzing than in an emulated environment.
+Unsurprisingly, AFL++ may report that execution speed is slow. Stability isn’t perfect, but as long as it’s above 80 percent you should still be able to find bugs successfully. Adding coverage-guided fuzzing for closed source binaries also represents a major leap forward in overall effectiveness compared to “dumb” fuzzing. Fuzz NConvert for long enough, and you’ll find new crashes caused by buffer overflows.
+
+### Frida Mode
+
+
+
+While AFL++ recommends QEMU mode as the “native” solution for binaryonly targets, Frida mode is a newer alternative that introduces additional features, including scripting. It can work in other environments that support Frida too, such as Android devices, which allows for more realistic fuzzing than in an emulated environment.
 
 As a quick test of Frida mode, clone a fresh copy of LibreDWG and build it without any instrumentation:
 
@@ -150,7 +168,13 @@ Afl.done();
 
 Setting the persistent address ❶ causes AFL++ to save the state of the child fuzzing process when it reaches dwg_read_file and reset it once it reaches the first ret in the function. This significantly speeds up fuzzing. If you’re interested in learning about more scripting possibilities, refer to the usage examples at https://github.com/AFLplusplus/AFLplusplus/blob/stable/frida_mode/ Scripting.md.
 
-Dealing with closed source binaries doesn’t automatically mean that you must revert to black-box fuzzing. You can still tap into advanced fuzzing features (like persistent mode) and apply coverage-guided fuzzing, thanks to dynamic instrumentation tools such as Frida. Depending on your target, you may choose to use Frida or QEMU mode for AFL++. For example, you may wish to fuzz Android binaries directly on the hardware device to ensure the execution environment is as close to the actual one as possible. In this case, Frida’s ability to run in various environments right away can be useful. In addition, Frida provides scripting support for configuration that may be more convenient than setting environment variables. However, compared to QEMU mode, Frida lacks many AFL++ features and processor support. For example, it supports persistent mode only in x86, x64, and ARM64 architectures. Managed Memory Binaries In this section, we’ll cover managed memory binaries written in Java and Golang. While fuzzing is excellent at discovering memory corruption vulnerabilities, it’s less adept at finding other types of vulnerabilities, like path traversal or command injection. This is because crashes are relatively easy to detect, and fuzzers are further assisted by compile-time sanitizers, like ASan. written in programming languages without built-in memory management, but this isn’t true.
+Dealing with closed source binaries doesn’t automatically mean that you must revert to black-box fuzzing. You can still tap into advanced fuzzing features (like persistent mode) and apply coverage-guided fuzzing, thanks to dynamic instrumentation tools such as Frida. Depending on your target, you may choose to use Frida or QEMU mode for AFL++. For example, you may wish to fuzz Android binaries directly on the hardware device to ensure the execution environment is as close to the actual one as possible. In this case, Frida’s ability to run in various environments right away can be useful. In addition, Frida provides scripting support for configuration that may be more convenient than setting environment variables. However, compared to QEMU mode, Frida lacks many AFL++ features and processor support. For example, it supports persistent mode only in x86, x64, and ARM64 architectures.
+
+## Managed Memory Binaries
+
+
+
+In this section, we’ll cover managed memory binaries written in Java and Golang. While fuzzing is excellent at discovering memory corruption vulnerabilities, it’s less adept at finding other types of vulnerabilities, like path traversal or command injection. This is because crashes are relatively easy to detect, and fuzzers are further assisted by compile-time sanitizers, like ASan. written in programming languages without built-in memory management, but this isn’t true.
 
 For other programming languages (like Golang and Java) that implement their own garbage collection and don’t require developers to allocate and manage memory themselves, memory corruption vulnerabilities are relatively rare. Instead, fuzzers can use additional sanitizers that detect and throw errors when other kinds of vulnerabilities are triggered. In this section, you’ll try this out using Jazzer and Golang’s built-in fuzzing capability. Jazzer Jazzer is a coverage-guided fuzzer for the JVM platform. Because it works on the bytecode level, you don’t need access to the source code and can simply target compiled Java class files and JAR packages. This makes Jazzer extremely useful for a variety of JVM-based targets, from Android applications to programs written in languages such as Scala and Kotlin.
 
@@ -344,7 +368,13 @@ This time, the SSRF sanitizer doesn’t raise an error when fuzzed inputs lead t
 
 Jazzer’s vulnerability-finding ability is limited only by the range of sanitizers. Following the disclosure of the Log4Shell vulnerability in 2021, many asked why automated analysis tools failed to detect such a critical issue in a widely used library. One answer is that these tools didn’t look for the niche but deadly remote Java Naming and Directory Interface (JNDI) lookup sink. In response to this, OSS-Fuzz partnered with Jazzer to add a NamingContext Lookup sanitizer.
 
-Jazzer’s extensibility presents you with exciting opportunities for novel vulnerability research. After all, it’s unlikely that you’ll find anything new if you’re using the same fuzzers and configurations as everyone else. However, if you can identify potentially dangerous sinks that have gone unnoticed by the general research community, you can then write a custom sanitizer to fuzz at scale. While you could use the same approach to writing custom static code analysis rules with automated code analysis, one advantage with fuzzing is that it discovers vulnerabilities during execution and you can filter for specific values at runtime, such as the non-whitelisted domains in the SSRF example. Go Fuzzing Since version 1.18, the Go programming language has supported fuzzing as a built-in feature. This allows developers to incorporate fuzzing as part of their test suite, which helps to find edge cases that may not be covered in unit tests. Go’s fuzzing feature helps find predefined failure cases called “crashers” and default errors, rather than using sanitizers.
+Jazzer’s extensibility presents you with exciting opportunities for novel vulnerability research. After all, it’s unlikely that you’ll find anything new if you’re using the same fuzzers and configurations as everyone else. However, if you can identify potentially dangerous sinks that have gone unnoticed by the general research community, you can then write a custom sanitizer to fuzz at scale. While you could use the same approach to writing custom static code analysis rules with automated code analysis, one advantage with fuzzing is that it discovers vulnerabilities during execution and you can filter for specific values at runtime, such as the non-whitelisted domains in the SSRF example.
+
+### Go Fuzzing
+
+
+
+Since version 1.18, the Go programming language has supported fuzzing as a built-in feature. This allows developers to incorporate fuzzing as part of their test suite, which helps to find edge cases that may not be covered in unit tests. Go’s fuzzing feature helps find predefined failure cases called “crashers” and default errors, rather than using sanitizers.
 
 Consider the previous Java example in which a failed validation check for the domain of a URL led to an SSRF vulnerability. Suppose that a developer attempts to write a domain validation function for URL strings, like in
 
@@ -517,7 +547,13 @@ fuzz: elapsed: 24s, execs: 55334 (3510/sec), new interesting: 0 (total: 126)
 
 In this output, a number of executions went further than the previous fuzzing session did without hitting this resource exhaustion issue. Despite running the fuzzer for a long time, it doesn’t appear to trigger any crashes.
 
-While Go’s built-in fuzzing feature is convenient, it still requires access to the source code and more hands-on configuration than Jazzer. Without custom crashers, you’re unlikely to encounter interesting vulnerabilities. In addition, while Jazzer’s sanitizer hooks target low-level Java APIs used by many Java programs, allowing you to reuse them across multiple targets, Go’s built-in fuzzing doesn’t support hooks. As such, this approach is more suitable for a deep dive into a specific target, such as bypassing a critical authentication or validation function (like in the first example) from a Go validation package or in a custom web application. Syntactic and Semantic Targets When it comes to mutating inputs, it may appear that fuzzing is best suited for binary formats rather than text-based formats. This makes it difficult to fuzz interesting formats without additional tools. However, these text-based formats still feature in a lot of critical software that you may be interested in. In this section, we’ll explore how fuzzers can generate valid mutations for complex text-based formats like HTML.
+While Go’s built-in fuzzing feature is convenient, it still requires access to the source code and more hands-on configuration than Jazzer. Without custom crashers, you’re unlikely to encounter interesting vulnerabilities. In addition, while Jazzer’s sanitizer hooks target low-level Java APIs used by many Java programs, allowing you to reuse them across multiple targets, Go’s built-in fuzzing doesn’t support hooks. As such, this approach is more suitable for a deep dive into a specific target, such as bypassing a critical authentication or validation function (like in the first example) from a Go validation package or in a custom web application.
+
+## Syntactic and Semantic Targets
+
+
+
+When it comes to mutating inputs, it may appear that fuzzing is best suited for binary formats rather than text-based formats. This makes it difficult to fuzz interesting formats without additional tools. However, these text-based formats still feature in a lot of critical software that you may be interested in. In this section, we’ll explore how fuzzers can generate valid mutations for complex text-based formats like HTML.
 
 First, consider the following HTML file:
 
@@ -559,7 +595,13 @@ If a fuzzer possesses an understanding of both the syntax and the semantics of a
 
 > ration open state. ASCII alpha: Create a new start tag token, set its tag name to the empty string. Reconsume in the tag name state. mark-instead-of-tag-name parse error. Create a comment token whose data is the empty string. Reconsume in the bogus comment state. LESS-THAN SIGN character token and an end-of-file token. Anything else: This is an invalid-first-character-of-tag-name parse sume in the data state. Elements, attributes, and attribute values in HTML are defined (by this specification) to have certain meanings (semantics). For example, the ol element represents an ordered list, and the lang attribute represents the language of the content.
 
-Consider a pitch-black maze that uses only 90-degree-angle turns. If you knew this from the very beginning, you wouldn’t waste time fumbling around in various directions—you’d just keep going straight until you touched a wall, then turn left or right. However, if you lacked this understanding about the basic structure of the maze, you’d probably spend many hours unnecessarily trying out different angles and turns until you eventually sensed a pattern emerging. Similarly, the more complex a particular text-based format is, the more an understanding of its structure can help a fuzzer early on. Dictionaries Once you consider syntax and semantics, you start your descent into the rabsyntax trees, and more. While you are free to dive into the theory, many tools have integrated these research topics into features that you can deploy right now. AFL and AFL++ support dictionaries, which are essentially lists of common tokens used in a format. Instead of mutating individual bytes, using a dictionary enables the fuzzer to recognize tokens in a seed input and modify or inject them accordingly.
+Consider a pitch-black maze that uses only 90-degree-angle turns. If you knew this from the very beginning, you wouldn’t waste time fumbling around in various directions—you’d just keep going straight until you touched a wall, then turn left or right. However, if you lacked this understanding about the basic structure of the maze, you’d probably spend many hours unnecessarily trying out different angles and turns until you eventually sensed a pattern emerging. Similarly, the more complex a particular text-based format is, the more an understanding of its structure can help a fuzzer early on.
+
+### Dictionaries
+
+
+
+Once you consider syntax and semantics, you start your descent into the rabsyntax trees, and more. While you are free to dive into the theory, many tools have integrated these research topics into features that you can deploy right now. AFL and AFL++ support dictionaries, which are essentially lists of common tokens used in a format. Instead of mutating individual bytes, using a dictionary enables the fuzzer to recognize tokens in a seed input and modify or inject them accordingly.
 
 For example, the HTML dictionary located at dictionaries/html_tags.dict in the AFL++ source code contains these tokens:
 
@@ -658,7 +700,6 @@ This allows you to compare the progress of coverage for various dictionary optio
 
 ![Figure 9-1](/images/fig-9-1.png)
 
-
 *Figure 9-1: Edge coverage over time with no dictionary*
 
 Observe that the coverage is relatively flat in the beginning and only increases steeply close to the 600-second mark. Thereafter, a second steep increase occurs around the 1,300-second mark. The initial lack of progress reflects the challenges of fuzzing without a dictionary, as even a coverageguided fuzzer may take many iterations to generate an input that is valid. Using the earlier analogy of feeling your way around in a dark maze, it usually takes a long time fumbling in the darkness before you identify a pattern. Once you’ve done that, you can make progress much faster.
@@ -666,7 +707,6 @@ Observe that the coverage is relatively flat in the beginning and only increases
 Now, compare this to the graph for the fuzzing session with an autogenerated dictionary in Figure 9-2.
 
 ![Figure 9-2](/images/fig-9-2.png)
-
 
 *Figure 9-2: Edge coverage over time with an autogenerated dictionary*
 
@@ -678,12 +718,17 @@ Finally, let’s compare the previous two graphs with the graph for the fuzzing 
 
 ![Figure 9-3](/images/fig-9-3.png)
 
-
 *Figure 9-3: Edge coverage over time with a manual dictionary*
 
 This time, coverage not only starts from a high base but also climbs quickly before marking the leap to above 1,300 edges at the 600-second mark, much earlier than in the previous two cases. This suggests that with a well-crafted dictionary, a fuzzer will perform the best overall. However, observe that eventually, all three fuzzing sessions reach similar levels of coverage as they converge on common sets of mutations and inputs that trigger the most coverage.
 
-In conclusion, while dictionaries provide a boost early on in fuzzing, the long-term benefits of having a good dictionary vary depending on the complexity of the inputs and the target. It will take much longer for a fuzzing session without a dictionary to achieve valid inputs for formats that require many specific tokens in particular orders. Grammars While token-based dictionaries may help address more basic syntax, they’re insufficient for mutating complex inputs, such as programming languages. In these cases, it’s not only the values of the tokens that matter but also their order. For example, a JavaScript object literal must start with an opening brace and include key/value pairs separated by commas, followed by a closing brace. One way to express this is by using grammars.
+In conclusion, while dictionaries provide a boost early on in fuzzing, the long-term benefits of having a good dictionary vary depending on the complexity of the inputs and the target. It will take much longer for a fuzzing session without a dictionary to achieve valid inputs for formats that require many specific tokens in particular orders.
+
+### Grammars
+
+
+
+While token-based dictionaries may help address more basic syntax, they’re insufficient for mutating complex inputs, such as programming languages. In these cases, it’s not only the values of the tokens that matter but also their order. For example, a JavaScript object literal must start with an opening brace and include key/value pairs separated by commas, followed by a closing brace. One way to express this is by using grammars.
 
 AFL++ includes a Grammar Mutator project (https://github.com/AFLplus plus/Grammar-Mutator) that allows researchers to build custom grammarbased mutators. These grammars consist of key/value pairs, with the key representing a grammar token and the value consisting of a combination of strings and references to other grammar tokens. For example, the JavaScript grammar represents an object and object member like this:
 
@@ -755,13 +800,25 @@ $ export AFL_CUSTOM_MUTATOR_ONLY=1
 $ afl-fuzz -m 128 -i seeds -o out -- /path/to/target @@
 \`\`\`
 
-This makes it straightforward to improve AFL++ fuzzing with more useful mutations. However, it can be challenging to craft correct grammars for complex programming languages. To do so, it’s necessary to go one level deeper in representing the code. Intermediate Representations You may recall from Part I that code can be represented in various degrees of abstraction, such as an abstract syntax tree (AST). Instead of using grammars, some fuzzers attempt to build and mutate an AST that they then where individual mutations have more semantic impact, rather than at the byte level.
+This makes it straightforward to improve AFL++ fuzzing with more useful mutations. However, it can be challenging to craft correct grammars for complex programming languages. To do so, it’s necessary to go one level deeper in representing the code.
+
+### Intermediate Representations
+
+
+
+You may recall from Part I that code can be represented in various degrees of abstraction, such as an abstract syntax tree (AST). Instead of using grammars, some fuzzers attempt to build and mutate an AST that they then where individual mutations have more semantic impact, rather than at the byte level.
 
 A recent project that extends this approach is Fuzzilli, a coverage-guided fuzzer for dynamic language interpreters. Fuzzilli uses an intermediate language called FuzzIL rather than an AST or defined grammar. This intermediate language is optimized for fuzzing mutations, allowing Fuzzilli to quickly generate interesting inputs that can theoretically be lifted into other programming languages, although it targets only JavaScript. For an in-depth review of Fuzzilli’s capabilities, check out https://github.com/googleprojectzero/ fuzzilli/blob/main/Docs/HowFuzzilliWorks.md.
 
 Since Fuzzilli requires the target JavaScript engine to run in a specific read–eval–print–reset loop, this also requires applying custom patches to the target engine. While this is not as straightforward as AFL++’s workflow, the results speak for themselves. Fuzzilli’s bug trophy case includes vulnerabilities in Safari’s JavaScriptCore, Firefox’s SpiderMonkey, and the Chromium V8 engine. You can try out Fuzzilli on targets that other contributors have integrated, such as Meta’s Hermes JavaScript Engine.
 
-Overall, Fuzzilli’s approach demonstrates that there is value in building custom mutators for complex formats like programming languages. While it may not always be possible to apply standard off-the-shelf tools, you can integrate them with your own customization. In fact, this will probably yield better results because it’s less likely that others will have been able to fuzz your target in the same manner. Summary Fuzzing presents one of the most powerful ways to discover vulnerabilities in a target. By expanding your arsenal of fuzzing capabilities, you can apply fuzzing to a greater range of targets than just open source binaries.
+Overall, Fuzzilli’s approach demonstrates that there is value in building custom mutators for complex formats like programming languages. While it may not always be possible to apply standard off-the-shelf tools, you can integrate them with your own customization. In fact, this will probably yield better results because it’s less likely that others will have been able to fuzz your target in the same manner.
+
+## Summary
+
+
+
+Fuzzing presents one of the most powerful ways to discover vulnerabilities in a target. By expanding your arsenal of fuzzing capabilities, you can apply fuzzing to a greater range of targets than just open source binaries.
 
 Modern tools allow you to take advantage of coverage-guided fuzzing without compile-time instrumentation. In this chapter, you learned to use these tools to fuzz black-box and memory-managed binaries. In addition, you wrote custom sanitizers to detect vulnerabilities specific to a particular target. You also compared various ways to handle more complex syntax and semantics in text-based file formats.
 

@@ -55,7 +55,7 @@ This document serves as the single source of truth for autonomous AI agents (e.g
 │   ├── api/                    # Pure PHP 8.x + MySQL Backend
 │   │   ├── admin.php           # Admin metrics, user CRUD, settings
 │   │   ├── auth.php            # User authentication (register, login, me, profile)
-│   │   ├── auto-publisher.php  # Automated AI threat intel harvester & publisher
+│   │   ├── auto-publisher.php  # Staged article extraction, media archive, translation and draft API
 │   │   ├── config.php          # MySQL connection settings & auth secret
 │   │   ├── content.php         # REST gateway for upsert_content, schemas, and articles
 │   │   ├── content-service.php # Core v2.0 engine (Markdown, Sanitization, Idempotency, Audit Log)

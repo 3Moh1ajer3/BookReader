@@ -26,11 +26,12 @@ import {
 import {
   NewsArticle,
   ContentCategory,
-  DEFAULT_NEWS_ARTICLES,
   DEFAULT_CATEGORIES,
   fetchContentStore,
   incrementContentView,
 } from "@/lib/contentStore";
+import { ArticleMarkdown } from "./ArticleMarkdown";
+import { extractReaderMarkdownHeadings } from "../ReaderMarkdown";
 
 export type { NewsArticle };
 
@@ -52,6 +53,16 @@ const toPersianDigits = (num: number | string): string => {
   return String(num).replace(/\d/g, (d) => persianDigits[Number(d)]);
 };
 
+function getNewsHeadings(article: NewsArticle) {
+  if (article.bodyMarkdown?.trim()) return extractReaderMarkdownHeadings(article.bodyMarkdown);
+  const sections = article.content?.sections || article.sections || [];
+  return sections.map((section, index) => ({
+    id: section.id || `sec-${index}`,
+    text: section.heading || `بخش ${index + 1}`,
+    depth: 2,
+  }));
+}
+
 export const ThreatRadarSection: React.FC<ThreatRadarSectionProps> = ({
   onBackToHome,
   isAdmin,
@@ -60,7 +71,10 @@ export const ThreatRadarSection: React.FC<ThreatRadarSectionProps> = ({
   portalTheme = "light",
 }) => {
   const isDark = portalTheme === "dark";
-  const [articles, setArticles] = useState<NewsArticle[]>(DEFAULT_NEWS_ARTICLES);
+  const [articles, setArticles] = useState<NewsArticle[]>([]);
+  const [contentReload, setContentReload] = useState(0);
+  const [contentLoading, setContentLoading] = useState(true);
+  const [contentError, setContentError] = useState("");
   const [categories, setCategories] = useState<ContentCategory[]>(DEFAULT_CATEGORIES);
   const [selectedCategory, setSelectedCategory] = useState<string>("همه");
   const [selectedTag, setSelectedTag] = useState<string | null>(null);
@@ -96,7 +110,7 @@ export const ThreatRadarSection: React.FC<ThreatRadarSectionProps> = ({
         if (savedSize >= 14 && savedSize <= 24) return savedSize;
       } catch {}
     }
-    return 17;
+    return 18;
   });
 
   const [savedIds, setSavedIds] = useState<string[]>(() => {
@@ -121,12 +135,9 @@ export const ThreatRadarSection: React.FC<ThreatRadarSectionProps> = ({
     let cancelled = false;
     fetchContentStore().then((res) => {
       if (!cancelled) {
-        if (res.newsArticles && res.newsArticles.length > 0) {
-          const visible = isAdmin
-            ? res.newsArticles
-            : res.newsArticles.filter((n) => n.status !== "draft");
-          setArticles(visible.length > 0 ? visible : DEFAULT_NEWS_ARTICLES);
-        }
+        setArticles(isAdmin ? res.newsArticles : res.newsArticles.filter(item => item.status === "published"));
+        setContentLoading(false);
+        setContentError(res.error || "");
         if (res.categories && res.categories.length > 0) {
           setCategories(res.categories);
         }
@@ -136,7 +147,7 @@ export const ThreatRadarSection: React.FC<ThreatRadarSectionProps> = ({
     return () => {
       cancelled = true;
     };
-  }, [isAdmin]);
+  }, [isAdmin, contentReload]);
 
   // Sync browser URL
   useEffect(() => {
@@ -153,6 +164,10 @@ export const ThreatRadarSection: React.FC<ThreatRadarSectionProps> = ({
     if (!activeNewsSlug) return null;
     return articles.find((a) => a.slug === activeNewsSlug || a.id === activeNewsSlug) || null;
   }, [articles, activeNewsSlug]);
+  const activeArticleHeadings = useMemo(
+    () => activeArticle ? getNewsHeadings(activeArticle) : [],
+    [activeArticle]
+  );
 
   // Reading scroll listener
   useEffect(() => {
@@ -164,14 +179,13 @@ export const ThreatRadarSection: React.FC<ThreatRadarSectionProps> = ({
       const pct = docHeight > 0 ? Math.min(100, Math.max(0, (scrollTop / docHeight) * 100)) : 0;
       setScrollProgress(pct);
 
-      const secs = activeArticle.content?.sections || activeArticle.sections || [];
-      for (let i = secs.length - 1; i >= 0; i--) {
-        const secId = secs[i].id || `sec-${i}`;
-        const el = document.getElementById(secId);
+      for (let i = activeArticleHeadings.length - 1; i >= 0; i--) {
+        const heading = activeArticleHeadings[i];
+        const el = document.getElementById(heading.id);
         if (el) {
           const rect = el.getBoundingClientRect();
           if (rect.top <= 180) {
-            setActiveSectionId(secId);
+            setActiveSectionId(heading.id);
             break;
           }
         }
@@ -180,7 +194,7 @@ export const ThreatRadarSection: React.FC<ThreatRadarSectionProps> = ({
 
     window.addEventListener("scroll", handleScroll, { passive: true });
     return () => window.removeEventListener("scroll", handleScroll);
-  }, [activeArticle]);
+  }, [activeArticle, activeArticleHeadings]);
 
   // Record view count
   useEffect(() => {
@@ -196,6 +210,8 @@ export const ThreatRadarSection: React.FC<ThreatRadarSectionProps> = ({
 
   const handleOpenArticle = (slug: string) => {
     setActiveNewsSlug(slug);
+    const article = articles.find((item) => item.slug === slug || item.id === slug);
+    setActiveSectionId(article ? getNewsHeadings(article)[0]?.id || "" : "");
     if (typeof window !== "undefined") {
       const cleanPath = `/radar?news=${encodeURIComponent(slug)}`;
       window.history.pushState(null, "", cleanPath);
@@ -205,9 +221,20 @@ export const ThreatRadarSection: React.FC<ThreatRadarSectionProps> = ({
 
   const handleCloseArticle = () => {
     setActiveNewsSlug(null);
+    setMobileTocOpen(false);
+    setMobileSettingsOpen(false);
     if (typeof window !== "undefined") {
       window.history.pushState(null, "", "/radar");
       window.scrollTo({ top: 0, behavior: "smooth" });
+    }
+  };
+
+  const scrollToSection = (sectionId: string) => {
+    setActiveSectionId(sectionId);
+    setMobileTocOpen(false);
+    if (typeof window !== "undefined") {
+      const element = document.getElementById(sectionId);
+      if (element) window.scrollTo({ top: element.getBoundingClientRect().top + window.scrollY - 112, behavior: "smooth" });
     }
   };
 
@@ -345,6 +372,13 @@ export const ThreatRadarSection: React.FC<ThreatRadarSectionProps> = ({
     });
   }, [articles, selectedCategory, selectedTag, searchQuery]);
 
+  const visibleCategories = useMemo(
+    () => categories.filter((category) => category.targetType !== "blog" && articles.some((article) =>
+      article.categoryId === category.slug || article.category === category.name || article.category === category.slug || article.categoryLabel === category.name
+    )),
+    [categories, articles]
+  );
+
   // Extract all unique keywords for filter chips
   const allKeywords = useMemo(() => {
     const set = new Set<string>();
@@ -358,6 +392,7 @@ export const ThreatRadarSection: React.FC<ThreatRadarSectionProps> = ({
   // FULL EDITORIAL ARTICLE VIEW (IDENTICAL BEAUTIFUL STRUCTURE TO BLOG)
   // ============================================================================
   if (activeArticle) {
+    const hasMarkdownBody = Boolean(activeArticle.bodyMarkdown?.trim());
     const articleSections =
       activeArticle.content?.sections ||
       (activeArticle.sections || []).map((s, idx) => ({
@@ -424,7 +459,7 @@ export const ThreatRadarSection: React.FC<ThreatRadarSectionProps> = ({
             {/* Left: Reading controls (Theme, Font, Share, Print) */}
             <div className="flex items-center gap-1.5 sm:gap-2">
               {/* Theme Picker */}
-              <div className="flex items-center p-1 rounded-xl border border-slate-200 dark:border-slate-800 text-xs gap-1">
+              <div className="hidden sm:flex items-center p-1 rounded-xl border border-slate-200 dark:border-slate-800 text-xs gap-1">
                 {(["light", "slate", "sepia", "oled"] as ReaderCanvasTheme[]).map((t) => (
                   <button
                     key={t}
@@ -587,7 +622,7 @@ export const ThreatRadarSection: React.FC<ThreatRadarSectionProps> = ({
           {/* 12-Column Grid: 8 Cols Prose Stream + 4 Cols Sticky TOC */}
           <div className="grid grid-cols-1 lg:grid-cols-12 gap-10 pt-8 sm:pt-10 items-start">
             {/* Main Reading Column (8 Cols) */}
-            <div className="lg:col-span-8 space-y-10 min-w-0">
+            <div className="article-reader-column lg:col-span-8 space-y-10 min-w-0">
               {/* Executive Summary / TL;DR Box (خلاصه خبر و نکات کلیدی) */}
               {articleTldr.length > 0 && (
                 <div className={`p-6 sm:p-7 rounded-2xl border ${tc.surface} ${tc.border} space-y-3`}>
@@ -625,7 +660,7 @@ export const ThreatRadarSection: React.FC<ThreatRadarSectionProps> = ({
               )}
 
               {/* Lead Intro Paragraph */}
-              {activeArticle.content?.intro && activeArticle.content.intro.trim().length > 0 && (
+              {!hasMarkdownBody && activeArticle.content?.intro && activeArticle.content.intro.trim().length > 0 && (
                 <div
                   className={`leading-[1.95] font-medium border-r-4 border-emerald-500 pr-4 sm:pr-5 whitespace-pre-line ${tc.body}`}
                   style={{ fontSize: `${fontSize + 1}px` }}
@@ -635,8 +670,10 @@ export const ThreatRadarSection: React.FC<ThreatRadarSectionProps> = ({
               )}
 
               {/* Structured Article Sections or Rendered HTML */}
-              {articleSections && articleSections.length > 0 ? (
-                <div className="space-y-12">
+              {hasMarkdownBody ? (
+                <ArticleMarkdown markdown={activeArticle.bodyMarkdown!} fontSize={fontSize} canvasTheme={canvasTheme} bodyClassName={tc.body} />
+              ) : articleSections && articleSections.length > 0 ? (
+                <div className="article-reader-fallback space-y-12">
                   {articleSections.map((sec, idx) => {
                   const sectionAnchor = sec.id || `sec-${idx}`;
                   const codeKey = `${activeArticle.id}-code-${idx}`;
@@ -778,13 +815,13 @@ export const ThreatRadarSection: React.FC<ThreatRadarSectionProps> = ({
                 </div>
               ) : activeArticle.renderedHtml ? (
                 <div
-                  className={`prose prose-lg max-w-none ${tc.body} leading-relaxed my-6`}
+                  className={`article-reader-prose article-reader-prose--${canvasTheme} prose prose-lg ${tc.body} leading-relaxed my-6`}
                   dangerouslySetInnerHTML={{ __html: activeArticle.renderedHtml }}
                 />
               ) : null}
 
               {/* Conclusion */}
-              {activeArticle.content?.conclusion && (
+              {!hasMarkdownBody && activeArticle.content?.conclusion && (
                 <section className={`p-6 sm:p-8 rounded-2xl border ${tc.surface} ${tc.border} space-y-3`}>
                   <h3 className={`text-base font-extrabold ${tc.heading}`}>جمع‌بندی و دیدگاه تحلیلی</h3>
                   <p className={`text-xs sm:text-sm leading-relaxed whitespace-pre-line ${tc.body}`}>
@@ -864,27 +901,27 @@ export const ThreatRadarSection: React.FC<ThreatRadarSectionProps> = ({
             {/* Sidebar Column (4 Cols): TOC & Metadata */}
             <aside className="hidden lg:block lg:col-span-4 sticky top-24 space-y-6">
               {/* Table of Contents Box */}
-              {articleSections.length > 0 && (
+              {activeArticleHeadings.length > 0 && (
                 <div className={`p-6 rounded-2xl border ${tc.surface} ${tc.border} space-y-4`}>
                   <div className="flex items-center gap-2 text-xs font-bold text-slate-500">
                     <List className="w-4 h-4 text-emerald-500" />
                     <span>فهرست سرفصل‌های خبر</span>
                   </div>
                   <nav className="space-y-1.5 text-xs">
-                    {articleSections.map((sec, idx) => {
-                      const secId = sec.id || `sec-${idx}`;
-                      const isActive = activeSectionId === secId;
+                    {activeArticleHeadings.map((heading, index) => {
+                      const isActive = activeSectionId === heading.id || (!activeSectionId && index === 0);
                       return (
                         <a
-                          key={secId}
-                          href={`#${secId}`}
+                          key={heading.id}
+                          href={`#${heading.id}`}
+                          onClick={() => setActiveSectionId(heading.id)}
                           className={`block py-1.5 px-3 rounded-lg transition-colors leading-relaxed ${
                             isActive
                               ? "bg-emerald-500/15 text-emerald-600 dark:text-emerald-400 font-bold border-r-2 border-emerald-500"
                               : `${tc.muted} hover:text-slate-900 dark:hover:text-white`
                           }`}
                         >
-                          {sec.heading || `بخش ${idx + 1}`}
+                          {heading.text}
                         </a>
                       );
                     })}
@@ -919,6 +956,35 @@ export const ThreatRadarSection: React.FC<ThreatRadarSectionProps> = ({
             </aside>
           </div>
         </div>
+
+        <div className={`lg:hidden fixed bottom-0 inset-x-0 z-40 border-t backdrop-blur-md px-3 py-2 flex items-center justify-between gap-2 ${tc.surface} ${tc.border} ${tc.heading}`} style={{ paddingBottom: "max(.5rem, env(safe-area-inset-bottom))" }}>
+          <button type="button" onClick={handleCloseArticle} className="min-h-11 flex items-center gap-1.5 px-3 rounded-xl border border-emerald-600/25 bg-emerald-600/10 text-xs font-bold">
+            <ArrowRight className="w-4 h-4 text-emerald-600 dark:text-emerald-400" /><span>فهرست اخبار</span>
+          </button>
+          <div className="flex items-center gap-2">
+            <button type="button" onClick={() => { setMobileTocOpen(value => !value); setMobileSettingsOpen(false); }} className="min-h-11 flex items-center gap-1.5 px-3 rounded-xl border border-slate-500/20 text-xs font-semibold">
+              <List className="w-4 h-4 text-emerald-600 dark:text-emerald-400" /><span>سرفصل‌ها · {toPersianDigits(Math.round(scrollProgress))}٪</span>
+            </button>
+            <button type="button" onClick={() => { setMobileSettingsOpen(value => !value); setMobileTocOpen(false); }} className="min-h-11 min-w-11 grid place-items-center rounded-xl border border-slate-500/20" title="تنظیمات خوانایی">
+              <Sliders className="w-4 h-4 text-emerald-600 dark:text-emerald-400" />
+            </button>
+          </div>
+        </div>
+
+        {mobileTocOpen && <div className="lg:hidden fixed inset-0 z-50 bg-black/60 backdrop-blur-sm flex items-end" onClick={() => setMobileTocOpen(false)}>
+          <section className={`w-full max-h-[72vh] overflow-y-auto rounded-t-3xl border-t p-5 space-y-4 ${tc.surface} ${tc.border}`} onClick={event => event.stopPropagation()}>
+            <div className={`flex items-center justify-between border-b pb-3 ${tc.border}`}><h2 className={`text-sm font-bold ${tc.heading}`}>فهرست سرفصل‌های خبر</h2><button type="button" onClick={() => setMobileTocOpen(false)} className={`min-h-11 min-w-11 grid place-items-center rounded-xl ${tc.muted}`} aria-label="بستن فهرست"><X className="w-5 h-5" /></button></div>
+            {activeArticleHeadings.length ? <nav className="space-y-2">{activeArticleHeadings.map(heading => <button key={heading.id} type="button" onClick={() => scrollToSection(heading.id)} className={`w-full min-h-11 rounded-xl border px-3 py-2 text-right text-sm leading-relaxed ${tc.border} ${tc.heading}`}>{heading.text}</button>)}</nav> : <p className={`text-sm ${tc.muted}`}>برای این خبر سرفصلی ثبت نشده است.</p>}
+          </section>
+        </div>}
+
+        {mobileSettingsOpen && <div className="lg:hidden fixed inset-0 z-50 bg-black/60 backdrop-blur-sm flex items-end" onClick={() => setMobileSettingsOpen(false)}>
+          <section className={`w-full max-h-[72vh] overflow-y-auto rounded-t-3xl border-t p-5 space-y-5 ${tc.surface} ${tc.border}`} onClick={event => event.stopPropagation()}>
+            <div className={`flex items-center justify-between border-b pb-3 ${tc.border}`}><h2 className={`text-sm font-bold ${tc.heading}`}>تنظیمات خواندن</h2><button type="button" onClick={() => setMobileSettingsOpen(false)} className={`min-h-11 min-w-11 grid place-items-center rounded-xl ${tc.muted}`} aria-label="بستن تنظیمات"><X className="w-5 h-5" /></button></div>
+            <div className="space-y-2"><p className={`text-xs ${tc.muted}`}>رنگ صفحه</p><div className="grid grid-cols-2 gap-2 sm:grid-cols-4">{([{ id: "light", label: "روشن" }, { id: "slate", label: "تیره" }, { id: "sepia", label: "کاغذی" }, { id: "oled", label: "OLED" }] as { id: ReaderCanvasTheme; label: string }[]).map(theme => <button key={theme.id} type="button" onClick={() => { setCanvasTheme(theme.id); try { localStorage.setItem("roham_blog_reader_theme", theme.id); } catch {} }} className={`min-h-11 rounded-xl border px-2 text-xs font-bold ${tc.border} ${canvasTheme === theme.id ? "bg-emerald-600 text-white" : tc.heading}`}>{theme.label}</button>)}</div></div>
+            <div className="flex items-center justify-between gap-3"><span className={`text-xs ${tc.muted}`}>اندازهٔ متن</span><div className="flex items-center gap-2"><button type="button" onClick={() => setFontSize(size => { const next = Math.max(14, size - 1); try { localStorage.setItem("roham_blog_reader_fontsize", String(next)); } catch {} return next; })} className={`min-h-11 min-w-11 rounded-xl border text-sm font-bold ${tc.border} ${tc.heading}`} aria-label="کوچک کردن متن">A−</button><span className={`min-w-10 text-center font-mono text-sm ${tc.muted}`}>{toPersianDigits(fontSize)}px</span><button type="button" onClick={() => setFontSize(size => { const next = Math.min(24, size + 1); try { localStorage.setItem("roham_blog_reader_fontsize", String(next)); } catch {} return next; })} className={`min-h-11 min-w-11 rounded-xl border text-sm font-bold ${tc.border} ${tc.heading}`} aria-label="بزرگ کردن متن">A+</button></div></div>
+          </section>
+        </div>}
       </article>
     );
   }
@@ -962,13 +1028,13 @@ export const ThreatRadarSection: React.FC<ThreatRadarSectionProps> = ({
       {/* Filter and Search Bar */}
       <div className="space-y-4">
         {/* Dynamic Category Filter Pills */}
-        <div className="flex items-center gap-2 overflow-x-auto pb-2 scrollbar-none">
+        <div className="flex items-center gap-2 overflow-x-auto overscroll-x-contain pb-2 scrollbar-none">
           <button
             onClick={() => {
               setSelectedCategory("همه");
               setSelectedTag(null);
             }}
-            className={`px-4 py-2 rounded-xl text-xs font-bold transition-all whitespace-nowrap cursor-pointer ${
+            className={`min-h-11 px-4 py-2 rounded-xl text-xs font-bold transition-all whitespace-nowrap cursor-pointer ${
               selectedCategory === "همه" && !selectedTag
                 ? "bg-emerald-700 text-white shadow-sm"
                 : isDark
@@ -979,7 +1045,7 @@ export const ThreatRadarSection: React.FC<ThreatRadarSectionProps> = ({
             همه اخبار ({articles.length})
           </button>
 
-          {categories.map((cat) => {
+          {visibleCategories.map((cat) => {
             const count = articles.filter(
               (a) => a.category === cat.name || a.category === cat.slug || a.categoryLabel === cat.name
             ).length;
@@ -991,7 +1057,7 @@ export const ThreatRadarSection: React.FC<ThreatRadarSectionProps> = ({
                   setSelectedCategory(cat.name);
                   setSelectedTag(null);
                 }}
-                className={`px-3.5 py-2 rounded-xl text-xs font-semibold transition-all whitespace-nowrap cursor-pointer ${
+                className={`min-h-11 px-3.5 py-2 rounded-xl text-xs font-semibold transition-all whitespace-nowrap cursor-pointer ${
                   isActive
                     ? "bg-emerald-700 text-white shadow-sm"
                     : isDark
@@ -1011,11 +1077,12 @@ export const ThreatRadarSection: React.FC<ThreatRadarSectionProps> = ({
           <div className="relative flex-1 max-w-md">
             <Search className="w-4 h-4 text-slate-400 absolute right-3.5 top-1/2 -translate-y-1/2" />
             <input
-              type="text"
+              type="search"
               value={searchQuery}
               onChange={(e) => setSearchQuery(e.target.value)}
               placeholder="جستجو در متن یا تیتر اخبار..."
-              className={`w-full pr-10 pl-4 py-2.5 rounded-xl text-xs focus:outline-none transition-colors ${
+              aria-label="جستجو در اخبار"
+              className={`min-h-11 w-full pr-10 pl-4 py-2.5 rounded-xl text-sm focus:outline-none transition-colors ${
                 isDark
                   ? "bg-slate-900 border border-slate-800 text-white placeholder-slate-500 focus:border-emerald-500"
                   : "bg-white border border-slate-200 text-slate-900 placeholder-slate-400 focus:border-emerald-600 shadow-2xs"
@@ -1024,7 +1091,8 @@ export const ThreatRadarSection: React.FC<ThreatRadarSectionProps> = ({
             {searchQuery && (
               <button
                 onClick={() => setSearchQuery("")}
-                className="absolute left-3 top-1/2 -translate-y-1/2 text-slate-400 hover:text-slate-600"
+                className="absolute left-1 top-1/2 -translate-y-1/2 min-h-11 min-w-11 grid place-items-center text-slate-400 hover:text-slate-600"
+                aria-label="پاک کردن جستجو"
               >
                 <X className="w-4 h-4" />
               </button>
@@ -1033,13 +1101,13 @@ export const ThreatRadarSection: React.FC<ThreatRadarSectionProps> = ({
 
           {/* Quick Keywords Chips */}
           {allKeywords.length > 0 && (
-            <div className="flex flex-wrap items-center gap-1.5 text-xs">
+                <div className="flex flex-wrap items-center gap-1.5 text-xs">
               <span className="text-slate-400 text-[11px] font-mono">کلیدواژه‌ها:</span>
               {allKeywords.slice(0, 6).map((kw) => (
                 <button
                   key={kw}
                   onClick={() => setSelectedTag(selectedTag === kw ? null : kw)}
-                  className={`px-2.5 py-1 rounded-lg text-[11px] font-mono transition-colors cursor-pointer ${
+                  className={`min-h-10 px-3 py-2 rounded-lg text-[11px] font-mono transition-colors cursor-pointer ${
                     selectedTag === kw
                       ? "bg-emerald-600 text-white"
                       : isDark
@@ -1059,30 +1127,30 @@ export const ThreatRadarSection: React.FC<ThreatRadarSectionProps> = ({
       {filteredArticles.length === 0 ? (
         <div className={`p-16 text-center rounded-3xl border ${isDark ? "bg-slate-900/40 border-slate-800" : "bg-white border-slate-200"}`}>
           <Radio className="w-12 h-12 text-slate-400 mx-auto mb-3" />
-          <h3 className="text-base font-bold text-slate-800 dark:text-slate-200">خبری یافت نشد</h3>
+          <h3 className="text-base font-bold text-slate-800 dark:text-slate-200">{contentLoading ? "در حال دریافت اخبار…" : contentError ? "اخبار در دسترس نیست" : articles.length ? "خبری یافت نشد" : "هنوز خبری منتشر نشده"}</h3>
           <p className="text-xs text-slate-500 mt-1">
-            با معیارهای جستجوی فعلی نتیجه‌ای وجود ندارد. فیلترها را پاک کنید.
+            {contentError || (contentLoading ? "لطفاً کمی صبر کنید." : articles.length ? "فیلترها را تغییر دهید." : "خبرهای تازه پس از انتشار در این بخش قرار می‌گیرند.")}
           </p>
           <button
             onClick={() => {
+              if (contentError) { setContentLoading(true); setContentError(""); setContentReload(value => value + 1); }
               setSelectedCategory("همه");
               setSelectedTag(null);
               setSearchQuery("");
             }}
             className="mt-4 px-4 py-2 rounded-xl bg-emerald-600 text-white text-xs font-bold"
           >
-            نمایش همه اخبار
+            {contentError ? "تلاش دوباره" : "نمایش همه اخبار"}
           </button>
         </div>
       ) : (
-        <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
+        <div className="grid grid-cols-1 sm:grid-cols-2 2xl:grid-cols-3 gap-4 sm:gap-5">
           {filteredArticles.map((article) => {
             const kws = article.keywords || article.tags || [];
             return (
-              <div
+              <article
                 key={article.id}
-                onClick={() => handleOpenArticle(article.slug)}
-                className={`p-6 rounded-2xl border transition-all duration-200 cursor-pointer flex flex-col justify-between group ${
+                className={`min-w-0 p-4 sm:p-5 lg:p-6 rounded-2xl border transition-all duration-200 flex flex-col justify-between group ${
                   isDark
                     ? "bg-slate-900/70 border-slate-800 hover:border-emerald-500/50 hover:bg-slate-900"
                     : "bg-white border-slate-200 hover:border-slate-300 hover:shadow-md shadow-xs"
@@ -1096,11 +1164,13 @@ export const ThreatRadarSection: React.FC<ThreatRadarSectionProps> = ({
                     <span className="text-slate-400 font-mono text-[11px]">{article.date}</span>
                   </div>
 
-                  <h3 className="font-bold text-slate-900 dark:text-white text-base leading-snug group-hover:text-emerald-700 dark:group-hover:text-emerald-300 transition-colors line-clamp-2">
-                    {article.title}
+                  <h3 className="font-bold text-slate-900 dark:text-white text-lg leading-snug group-hover:text-emerald-700 dark:group-hover:text-emerald-300 transition-colors line-clamp-3">
+                    <button type="button" onClick={() => handleOpenArticle(article.slug)} className="text-right focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-emerald-600">
+                      {article.title}
+                    </button>
                   </h3>
 
-                  <p className="text-xs text-slate-600 dark:text-slate-400 leading-relaxed line-clamp-3">
+                  <p className="text-sm text-slate-600 dark:text-slate-400 leading-[1.9] line-clamp-4">
                     {article.summary}
                   </p>
 
@@ -1110,7 +1180,7 @@ export const ThreatRadarSection: React.FC<ThreatRadarSectionProps> = ({
                       {kws.slice(0, 3).map((kw) => (
                         <span
                           key={kw}
-                          className="px-2 py-0.5 rounded-md bg-slate-100 dark:bg-slate-800 text-[10px] font-mono text-slate-600 dark:text-slate-400"
+                          className="px-2 py-1 rounded-md bg-slate-100 dark:bg-slate-800 text-[11px] font-mono text-slate-600 dark:text-slate-400"
                         >
                           #{kw}
                         </span>
@@ -1124,12 +1194,12 @@ export const ThreatRadarSection: React.FC<ThreatRadarSectionProps> = ({
                     <Clock className="w-3.5 h-3.5" />
                     <span>{article.readTime}</span>
                   </span>
-                  <span className="text-emerald-700 dark:text-emerald-400 font-bold group-hover:underline flex items-center gap-1">
+                  <button type="button" onClick={() => handleOpenArticle(article.slug)} className="min-h-11 text-emerald-700 dark:text-emerald-400 font-bold group-hover:underline flex items-center gap-1">
                     <span>مطالعه کامل خبر</span>
                     <ChevronLeft className="w-3.5 h-3.5 group-hover:-translate-x-1 transition-transform" />
-                  </span>
+                  </button>
                 </div>
-              </div>
+              </article>
             );
           })}
         </div>

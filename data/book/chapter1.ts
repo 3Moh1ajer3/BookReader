@@ -19,7 +19,11 @@ Next, you’ll rediscover a known vulnerability in an open source project with
 
 sink-to-source analysis. You’ll optimize your analysis by selecting vulnerable
 
-sinks and filtering for exploitable scenarios. Finally, you’ll set up a test environment, build a proof-of-concept exploit, and debug the target. A Buffer Overflow Example
+sinks and filtering for exploitable scenarios. Finally, you’ll set up a test environment, build a proof-of-concept exploit, and debug the target.
+
+## A Buffer Overflow Example
+
+
 
 We’ll explore the main components of source and sink analysis using a buffer
 
@@ -113,7 +117,11 @@ buffer overflow! Since the offset into the final buffer may be incremented
 
 beyond 128 bytes ❸, the server can write beyond the allocated final buffer,
 
-which eventually causes a crash. Triggering the Buffer Overflow
+which eventually causes a crash.
+
+### Triggering the Buffer Overflow
+
+
 
 To trigger the buffer overflow, you need to send a sufficiently large payload
 
@@ -268,7 +276,11 @@ exploit development. Nevertheless, keep in mind that demonstrating controllable 
 
 Now that we have analyzed this vulnerability in detail, let’s explore how
 
-we could have found it using taint analysis. Applying Taint Analysis
+we could have found it using taint analysis.
+
+## Applying Taint Analysis
+
+
 
 Let’s analyze the code of the simple vulnerable server in Listing 1-1 from a
 
@@ -388,7 +400,11 @@ customize it for each context.
 
 Now that we’ve covered the basics of taint analysis—sources, sinks, propagators, and sanitizers—we’ll maximize efficiency with the sink-to-source
 
-analysis strategy. Sink-to-Source Analysis
+analysis strategy.
+
+## Sink-to-Source Analysis
+
+
 
 While the source-to-sink approach favors completeness, sink-to-source analysis favors selection. As you saw, taking the most obvious route in taint analysis, starting from input sources and working your way through the code,
 
@@ -420,7 +436,11 @@ $ cd sonic-buildimage
 $ git checkout bcf5388
 \`\`\`
 
-Take a moment to orient yourself in the codebase. As in many repositories, there’s a mix of source code, third-party dependencies, and buildrelated scripts and configurations. Choosing the Right Sinks
+Take a moment to orient yourself in the codebase. As in many repositories, there’s a mix of source code, third-party dependencies, and buildrelated scripts and configurations.
+
+### Choosing the Right Sinks
+
+
 
 The first step is to select the sink patterns that you want to work backward
 
@@ -513,7 +533,11 @@ SONiC, there’s no real benefit to focusing on that function.
 
 As a general rule, consider wrapper functions as sinks when they’re
 
-reused extensively relative to the total size of the codebase. Filtering for Exploitable Scenarios
+reused extensively relative to the total size of the codebase.
+
+### Filtering for Exploitable Scenarios
+
+
 
 After selecting your sinks, begin tracing the flow of tainted variables backward from the sinks. Similar to how the recv source function taints multiple
 
@@ -583,7 +607,7 @@ macro does, examine the value assigned to offset ❸, which also appears in
 
 the first argument to memcpy later on.
 
-### Because the (u64) tx_buff->vaddr) & (BUF_ALIGNMENT - 1) bitwise AND operation ensures that the result has a maximum value of BUF_ALIGNMENT - 1,
+Because the (u64) tx_buff->vaddr) & (BUF_ALIGNMENT - 1) bitwise AND operation ensures that the result has a maximum value of BUF_ALIGNMENT - 1,
 
 offset must range from 1 to BUF_ALIGNMENT. The next if conditional block ❹
 
@@ -822,7 +846,11 @@ integer) ❶. It’s 2 bytes (16 bits) with a maximum value of 0xFF, or 65,535�
 
 far larger than the fixed destination buffer size of 4,096. Even if you flip
 
-the bytes around with ntohs, it ends up as the same 0xFF value. This is an exploitable pattern. Identifying an Attacker-Controlled Source
+the bytes around with ntohs, it ends up as the same 0xFF value. This is an exploitable pattern.
+
+### Identifying an Attacker-Controlled Source
+
+
 
 After finding an exploitable sink pattern, work backward in the code to confirm if it is reachable from an attacker-controlled source.
 
@@ -853,7 +881,7 @@ break;
 }
 \`\`\`
 
-### The program can reach the memcpy if ntohs(option->option_code) corresponds to OPTION_RELAY_MSG and no other value. The src/dhcp6relay/src/relay.h
+The program can reach the memcpy if ntohs(option->option_code) corresponds to OPTION_RELAY_MSG and no other value. The src/dhcp6relay/src/relay.h
 
 file reveals that OPTION_RELAY_MESSAGE corresponds to 9. For now, note down
 
@@ -973,7 +1001,11 @@ checks ❹. The code assigns msg the return value of parse_dhcpv6_hdr, which
 
 uses message_buffer as its argument ❸. Finally, you reach the source: recv_from
 
-stores messages received from the socket into message_buffer ❷! Confirming a Reachable Attack Surface
+stores messages received from the socket into message_buffer ❷!
+
+### Confirming a Reachable Attack Surface
+
+
 
 While you’ve confirmed that the vulnerable sink is reachable from a source,
 
@@ -1009,7 +1041,11 @@ src/dhcp6relay/src/relay.h tells you that RELAY_PORT is 547. Finally, the socket
 
 bound to this address ❸. Putting these observations together, you can conclude that the vulnerable source-to-sink path exists for any IPv6, non-linklocal network interface address on port 547. This fits the requirements of a
 
-reachable attack surface. Testing the Exploit
+reachable attack surface.
+
+## Testing the Exploit
+
+
 
 You’ve found a viable path from an attacker-controlled source to a vulnerable sink, and come across a few conditions:
 
@@ -1276,7 +1312,11 @@ Whew! That took a significant amount of effort. However, building
 
 proper testing environments is one of the most important investments you
 
-can make in vulnerability research. By ensuring you have a consistent, portable testing environment, you speed up your workflow in the proof-ofconcept stage by enabling rapid iteration and easy debugging. Building the Proof of Concept
+can make in vulnerability research. By ensuring you have a consistent, portable testing environment, you speed up your workflow in the proof-ofconcept stage by enabling rapid iteration and easy debugging.
+
+### Building the Proof of Concept
+
+
 
 Now you can build and test your proof-of-concept exploit in the container.
 
@@ -1320,7 +1360,7 @@ hop_count to align with 4or 8-byte boundaries, depending on whether the
 
 target is a 32or 64-bit system.
 
-### The link_address and peer_address members of the dhcpv6_relay_msg struct
+The link_address and peer_address members of the dhcpv6_relay_msg struct
 
 are of the in6_addr struct type, which is not a custom struct defined in relay.h
 
@@ -1356,7 +1396,7 @@ by the B format character (for the full list of format characters and types, ref
 
 .html). Thus, you can use pack("B", DHCPv6_MESSAGE_TYPE_RELAY_REPL), where
 
-### DHCPv6_MESSAGE_TYPE_RELAY_REPL is the constant value 13, to generate the corresponding packet byte. Repeat the struct-to-bytes process for the rest of the
+DHCPv6_MESSAGE_TYPE_RELAY_REPL is the constant value 13, to generate the corresponding packet byte. Repeat the struct-to-bytes process for the rest of the
 
 expected structs. N O T E While the pack function has a similar name to the PACKED attribute in struct definitions, they have different meanings. The former packs non-byte values into byte
 
@@ -1489,7 +1529,11 @@ overflow.
 
 By retracing your steps from the center of the maze, you found an unbroken path from a vulnerable sink to an attacker-controlled source. Reviewing each step in discovering CVE-2022-0324 demonstrated the key principle
 
-of selection in the sink-to-source tactic. Summary
+of selection in the sink-to-source tactic.
+
+## Summary
+
+
 
 In this chapter, you learned key concepts in source-to-sink analysis before applying the sink-to-source analysis strategy to rediscover CVE-2022-0324 from
 

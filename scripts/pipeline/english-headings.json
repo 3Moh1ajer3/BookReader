@@ -1,0 +1,640 @@
+{
+  "chapter0": [
+    {
+      "title": "What Is a Vulnerability?",
+      "level": 2
+    },
+    {
+      "title": "Bugs vs. Vulnerabilities",
+      "level": 3
+    },
+    {
+      "title": "What Is Zero-Day Vulnerability Research?",
+      "level": 2
+    },
+    {
+      "title": "Vulnerability Research vs. Penetration Testing",
+      "level": 3
+    },
+    {
+      "title": "Disciplines and Techniques",
+      "level": 2
+    },
+    {
+      "title": "Code Review",
+      "level": 3
+    },
+    {
+      "title": "Reverse Engineering",
+      "level": 3
+    },
+    {
+      "title": "Fuzzing",
+      "level": 3
+    },
+    {
+      "title": "Selecting a Vulnerability Research Target",
+      "level": 2
+    },
+    {
+      "title": "Familiarity",
+      "level": 3
+    },
+    {
+      "title": "Availability",
+      "level": 3
+    },
+    {
+      "title": "Impact",
+      "level": 3
+    },
+    {
+      "title": "Where to Explore Projects",
+      "level": 3
+    },
+    {
+      "title": "Summary",
+      "level": 2
+    },
+    {
+      "title": "Common Vulnerabilities and Exposures Records",
+      "level": 3
+    }
+  ],
+  "chapter1": [
+    {
+      "title": "Taint Analysis",
+      "level": 2
+    },
+    {
+      "title": "A Buffer Overflow Example",
+      "level": 2
+    },
+    {
+      "title": "Triggering the Buffer Overflow",
+      "level": 3
+    },
+    {
+      "title": "Applying Taint Analysis",
+      "level": 2
+    },
+    {
+      "title": "Sink-to-Source Analysis",
+      "level": 2
+    },
+    {
+      "title": "Choosing the Right Sinks",
+      "level": 3
+    },
+    {
+      "title": "Filtering for Exploitable Scenarios",
+      "level": 3
+    },
+    {
+      "title": "Identifying an Attacker-Controlled Source",
+      "level": 3
+    },
+    {
+      "title": "Confirming a Reachable Attack Surface",
+      "level": 3
+    },
+    {
+      "title": "Testing the Exploit",
+      "level": 2
+    },
+    {
+      "title": "Summary",
+      "level": 2
+    },
+    {
+      "title": "Building the Proof of Concept",
+      "level": 3
+    }
+  ],
+  "chapter10": [
+    {
+      "title": "Coordinated Vulnerability Disclosure",
+      "level": 2
+    },
+    {
+      "title": "Hunting Bug Bounties",
+      "level": 3
+    },
+    {
+      "title": "Writing Vulnerability Reports",
+      "level": 3
+    },
+    {
+      "title": "Disclosing Vulnerabilities",
+      "level": 2
+    },
+    {
+      "title": "Assigning a CVE",
+      "level": 2
+    },
+    {
+      "title": "Securing Organizations with Vulnerability Research",
+      "level": 2
+    },
+    {
+      "title": "In the Software Development Life Cycle",
+      "level": 3
+    },
+    {
+      "title": "Through Product Security Assessments",
+      "level": 3
+    },
+    {
+      "title": "Summary",
+      "level": 2
+    },
+    {
+      "title": "Reproduction Steps",
+      "level": 2
+    },
+    {
+      "title": "Root Cause",
+      "level": 2
+    }
+  ],
+  "chapter2": [
+    {
+      "title": "The Internet",
+      "level": 3
+    },
+    {
+      "title": "Web Client Vulnerabilities",
+      "level": 4
+    },
+    {
+      "title": "Identification and Classification",
+      "level": 4
+    },
+    {
+      "title": "Web Server Vulnerabilities",
+      "level": 4
+    },
+    {
+      "title": "Network Protocols",
+      "level": 3
+    },
+    {
+      "title": "Data Structures",
+      "level": 4
+    },
+    {
+      "title": "Procedures",
+      "level": 4
+    },
+    {
+      "title": "Local Attack Surface",
+      "level": 3
+    },
+    {
+      "title": "Files in Inter-Process Communication",
+      "level": 4
+    },
+    {
+      "title": "Exploiting a Hardcoded Path in Apport",
+      "level": 4
+    },
+    {
+      "title": "Exploiting a Race Condition in Paramiko",
+      "level": 4
+    },
+    {
+      "title": "Sockets",
+      "level": 3
+    },
+    {
+      "title": "Named Pipes",
+      "level": 4
+    },
+    {
+      "title": "Other IPC Methods",
+      "level": 4
+    },
+    {
+      "title": "File Formats",
+      "level": 3
+    },
+    {
+      "title": "Type–Length–Value",
+      "level": 4
+    },
+    {
+      "title": "Custom Fields",
+      "level": 4
+    },
+    {
+      "title": "Summary",
+      "level": 2
+    },
+    {
+      "title": "Attack Vectors",
+      "level": 3
+    },
+    {
+      "title": "Web Frameworks",
+      "level": 3
+    },
+    {
+      "title": "The Model–View–Controller Architecture",
+      "level": 3
+    },
+    {
+      "title": "Unknown or Unfamiliar Frameworks",
+      "level": 3
+    },
+    {
+      "title": "Nontraditional Web Attack Surfaces",
+      "level": 3
+    },
+    {
+      "title": "Windows Named Pipe Filesystem",
+      "level": 3
+    },
+    {
+      "title": "Security Misconfigurations in Named Pipes",
+      "level": 3
+    },
+    {
+      "title": "Data 00 Compression: 0",
+      "level": 3
+    },
+    {
+      "title": "Data 00 Filter: 0",
+      "level": 3
+    },
+    {
+      "title": "Data 00 Interlace: 0",
+      "level": 3
+    }
+  ],
+  "chapter3": [
+    {
+      "title": "Abstract Syntax Trees",
+      "level": 2
+    },
+    {
+      "title": "Static Code Analysis Tools",
+      "level": 2
+    },
+    {
+      "title": "Variant Analysis",
+      "level": 2
+    },
+    {
+      "title": "Single-Repository Variant Analysis",
+      "level": 3
+    },
+    {
+      "title": "Multi-Repository Variant Analysis",
+      "level": 3
+    },
+    {
+      "title": "Summary",
+      "level": 2
+    },
+    {
+      "title": "Multifile Taint Tracking Example",
+      "level": 2
+    },
+    {
+      "title": "VS Code Extension",
+      "level": 2
+    },
+    {
+      "title": "Root Cause Analysis",
+      "level": 2
+    },
+    {
+      "title": "Variant Pattern Matching",
+      "level": 2
+    }
+  ],
+  "chapter4": [
+    {
+      "title": "Beyond Executable Binaries and Shared Libraries",
+      "level": 2
+    },
+    {
+      "title": "Scripts",
+      "level": 2
+    },
+    {
+      "title": "Reverse Engineering Node.js Electron Applications",
+      "level": 3
+    },
+    {
+      "title": "Unpacking Source Maps",
+      "level": 3
+    },
+    {
+      "title": "Using Beautifiers on Minified Code",
+      "level": 3
+    },
+    {
+      "title": "Analyzing a Dangerous Sink",
+      "level": 3
+    },
+    {
+      "title": "Reverse Engineering a Python Application",
+      "level": 3
+    },
+    {
+      "title": "Intermediate Representations",
+      "level": 2
+    },
+    {
+      "title": "Common Language Runtime Assemblies",
+      "level": 3
+    },
+    {
+      "title": "Java Bytecode",
+      "level": 3
+    },
+    {
+      "title": "Machine Code",
+      "level": 2
+    },
+    {
+      "title": "Statically Linked",
+      "level": 3
+    },
+    {
+      "title": "Dynamically Linked",
+      "level": 3
+    },
+    {
+      "title": "Stripped",
+      "level": 3
+    },
+    {
+      "title": "Packed",
+      "level": 3
+    },
+    {
+      "title": "Summary",
+      "level": 2
+    }
+  ],
+  "chapter5": [
+    {
+      "title": "Static Analysis",
+      "level": 2
+    },
+    {
+      "title": "Dumping Strings",
+      "level": 3
+    },
+    {
+      "title": "Disassembling and Decompiling with Ghidra",
+      "level": 3
+    },
+    {
+      "title": "Dynamic Analysis",
+      "level": 2
+    },
+    {
+      "title": "Tracing Library and System Calls",
+      "level": 3
+    },
+    {
+      "title": "Analyzing Library Function Calls in ImageMagick",
+      "level": 3
+    },
+    {
+      "title": "Instrumenting Functions with Frida",
+      "level": 3
+    },
+    {
+      "title": "Monitoring Higher-Level Events",
+      "level": 3
+    },
+    {
+      "title": "Evaluating Exploitability",
+      "level": 2
+    },
+    {
+      "title": "Analyzing Errors",
+      "level": 3
+    },
+    {
+      "title": "Using Canary Strings",
+      "level": 3
+    },
+    {
+      "title": "Examining Inter-Process Communication Artifacts",
+      "level": 3
+    },
+    {
+      "title": "Summary",
+      "level": 2
+    }
+  ],
+  "chapter6": [
+    {
+      "title": "Code Coverage",
+      "level": 2
+    },
+    {
+      "title": "Applying Code Coverage for Compiled Binary Analysis",
+      "level": 3
+    },
+    {
+      "title": "Visualizing Code Coverage with Lighthouse",
+      "level": 3
+    },
+    {
+      "title": "Emulation",
+      "level": 2
+    },
+    {
+      "title": "Hijacking API Calls",
+      "level": 3
+    },
+    {
+      "title": "Binding Virtual Paths",
+      "level": 3
+    },
+    {
+      "title": "Symbolic Analysis",
+      "level": 2
+    },
+    {
+      "title": "Performing Symbolic Execution",
+      "level": 3
+    },
+    {
+      "title": "Solving Constraints",
+      "level": 3
+    },
+    {
+      "title": "Writing SimProcedures",
+      "level": 3
+    },
+    {
+      "title": "Summary",
+      "level": 2
+    }
+  ],
+  "chapter7": [
+    {
+      "title": "Why Fuzzing Works",
+      "level": 2
+    },
+    {
+      "title": "Fuzzing Criteria and Approaches",
+      "level": 2
+    },
+    {
+      "title": "Target Information",
+      "level": 3
+    },
+    {
+      "title": "Generation Approach",
+      "level": 3
+    },
+    {
+      "title": "Input Type",
+      "level": 3
+    },
+    {
+      "title": "Feedback Loop",
+      "level": 3
+    },
+    {
+      "title": "Black-Box Fuzzing with boofuzz",
+      "level": 2
+    },
+    {
+      "title": "Introduction to boofuzz",
+      "level": 3
+    },
+    {
+      "title": "Exploring the MQTT Protocol",
+      "level": 3
+    },
+    {
+      "title": "Fuzzing the MQTT Protocol",
+      "level": 3
+    },
+    {
+      "title": "Fuzzing the MQTT PUBLISH Packet",
+      "level": 3
+    },
+    {
+      "title": "Fuzzing NanoMQ",
+      "level": 3
+    },
+    {
+      "title": "Zero-Setup Mutation-Based Fuzzing with Radamsa",
+      "level": 2
+    },
+    {
+      "title": "Fuzzing libxls",
+      "level": 3
+    },
+    {
+      "title": "Analyzing Fuzz Coverage with OSS-Fuzz",
+      "level": 3
+    },
+    {
+      "title": "Bootstrapped Fuzzing",
+      "level": 2
+    },
+    {
+      "title": "Summary",
+      "level": 2
+    }
+  ],
+  "chapter8": [
+    {
+      "title": "Advantages of Coverage-Guided Fuzzing",
+      "level": 2
+    },
+    {
+      "title": "Fuzzing with AFL++",
+      "level": 2
+    },
+    {
+      "title": "Fuzzing Optimizations",
+      "level": 2
+    },
+    {
+      "title": "Patching Validation Checks",
+      "level": 3
+    },
+    {
+      "title": "Minimizing the Seed Corpus",
+      "level": 3
+    },
+    {
+      "title": "Writing a Harness",
+      "level": 3
+    },
+    {
+      "title": "Fuzzing in Parallel",
+      "level": 3
+    },
+    {
+      "title": "Measuring Fuzzing Coverage with afl-cov",
+      "level": 2
+    },
+    {
+      "title": "Identifying Fuzz Blockers",
+      "level": 3
+    },
+    {
+      "title": "Analyzing Function Complexity",
+      "level": 3
+    },
+    {
+      "title": "Summary",
+      "level": 2
+    }
+  ],
+  "chapter9": [
+    {
+      "title": "Closed Source Binaries",
+      "level": 2
+    },
+    {
+      "title": "QEMU Mode",
+      "level": 3
+    },
+    {
+      "title": "Frida Mode",
+      "level": 3
+    },
+    {
+      "title": "Managed Memory Binaries",
+      "level": 2
+    },
+    {
+      "title": "Go Fuzzing",
+      "level": 3
+    },
+    {
+      "title": "Syntactic and Semantic Targets",
+      "level": 2
+    },
+    {
+      "title": "Dictionaries",
+      "level": 3
+    },
+    {
+      "title": "Grammars",
+      "level": 3
+    },
+    {
+      "title": "Intermediate Representations",
+      "level": 3
+    },
+    {
+      "title": "Summary",
+      "level": 2
+    }
+  ]
+}

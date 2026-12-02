@@ -1,7 +1,7 @@
 "use client";
 
-import React, { useState, useEffect, useCallback, useTransition } from "react";
-import { Book, Chapter, ReaderPreferences, Highlight, SavedWord, TranslationResult } from "@/types/reader";
+import React, { useState, useEffect, useCallback, useTransition, useRef, useMemo } from "react";
+import { Book, Chapter, ReaderPreferences, Highlight, SavedWord, TranslationResult, TextAnchor } from "@/types/reader";
 import { SAMPLE_BOOKS } from "@/data/sampleBooks";
 import { ChapterViewer } from "@/components/ChapterViewer";
 import { ReaderNavbar } from "@/components/ReaderNavbar";
@@ -16,6 +16,8 @@ import { ReaderLibraryHome } from "@/components/ReaderLibraryHome";
 import { AuthAccountModal } from "@/components/AuthAccountModal";
 import { AdminPanel } from "@/components/AdminPanel";
 import {
+  getCachedUser,
+  getStoredToken,
   RohamUser,
   SiteSettings,
   fetchCurrentUser,
@@ -35,6 +37,25 @@ import { RohamFooter } from "@/components/roham/RohamFooter";
 import { EarlyAccessModal } from "@/components/roham/EarlyAccessModal";
 import { ConsultationModal } from "@/components/roham/ConsultationModal";
 import { CourseEnrollModal } from "@/components/roham/CourseEnrollModal";
+
+import { editionsOf, correspondingChapter, readerUrl } from "@/lib/bookCatalog";
+import { captureSelection, normalizeSearch } from "@/lib/readerText";
+import { useChapterContent } from "@/hooks/useChapterContent";
+import { UnifiedSearch, SearchTarget } from "@/components/UnifiedSearch";
+
+function libraryKey(kind: "highlights" | "vocab", owner: string): string {
+  return `smart_reader_${kind}_${owner}`;
+}
+function readLibrary<T>(kind: "highlights" | "vocab", owner: string): T[] {
+  if (typeof window === "undefined") return [];
+  try {
+    const raw = localStorage.getItem(libraryKey(kind, owner)) || (owner === "guest" ? localStorage.getItem(`smart_reader_${kind}`) : null);
+    const value = raw ? JSON.parse(raw) : [];
+    if (!Array.isArray(value)) return [];
+    const parsed = parseImportPayload(JSON.stringify({ type: "reader-library", version: 1, [kind === "vocab" ? "savedWords" : "highlights"]: value }));
+    return (kind === "vocab" ? parsed.savedWords : parsed.highlights) as T[];
+  } catch { return []; }
+}
 
 export default function Home() {
   const [, startTransition] = useTransition();
@@ -57,18 +78,18 @@ export default function Home() {
   // Books State
   const [books] = useState<Book[]>(SAMPLE_BOOKS);
 
-  const [activeBookId, setActiveBookId] = useState<string>(() => {
+  const [activeBookId, setActiveBookIdState] = useState<string>(() => {
     if (typeof window !== "undefined") {
       try {
-        const saved = localStorage.getItem("smart_reader_dayzero_translation");
+        const saved = localStorage.getItem("smart_reader_active_book") || localStorage.getItem("smart_reader_dayzero_translation");
         if (saved && SAMPLE_BOOKS.some((b) => b.id === saved)) {
           return saved;
         }
       } catch {}
     }
-    return "from-day-zero-to-zero-day-fa";
+    return SAMPLE_BOOKS.find(book => book.language === "fa")?.id || SAMPLE_BOOKS[0].id;
   });
-  const [activeChapterId, setActiveChapterId] = useState<string>(() => SAMPLE_BOOKS[0].chapters[0].id);
+  const [activeChapterId, setActiveChapterIdState] = useState<string>(() => SAMPLE_BOOKS[0].chapters[0].id);
 
   // Reader Preferences with lazy initializer
   const [preferences, setPreferences] = useState<ReaderPreferences>(() => {
@@ -91,31 +112,32 @@ export default function Home() {
     return defaultPrefs;
   });
 
-  // Highlights & Vocabulary with lazy initializers
-  const [highlights, setHighlights] = useState<Highlight[]>(() => {
-    if (typeof window !== "undefined") {
-      try {
-        const saved = localStorage.getItem("smart_reader_highlights");
-        if (saved) return JSON.parse(saved);
-      } catch {}
-    }
-    return [];
-  });
-
-  const [savedWords, setSavedWords] = useState<SavedWord[]>(() => {
-    if (typeof window !== "undefined") {
-      try {
-        const saved = localStorage.getItem("smart_reader_vocab");
-        if (saved) return JSON.parse(saved);
-      } catch {}
-    }
-    return [];
-  });
-
+  const [libraryOwner, setLibraryOwner] = useState(() => getStoredToken() ? getCachedUser()?.id || "guest" : "guest");
+  const ownerRef = useRef(libraryOwner);
+  const [highlights, setHighlights] = useState<Highlight[]>(() => readLibrary("highlights", libraryOwner));
+  const [savedWords, setSavedWords] = useState<SavedWord[]>(() => readLibrary("vocab", libraryOwner));
+  const selectedAnchor = useRef<TextAnchor | undefined>(undefined);
+  const selectedContext = useRef("");
+  const translationRequest = useRef(0);
+  const [focusQuote, setFocusQuote] = useState<{ text: string; anchor?: TextAnchor }>();
+  const [deletedItem, setDeletedItem] = useState<{ owner: string; highlight?: Highlight; word?: SavedWord } | null>(null);
+  const [noteDraft, setNoteDraft] = useState<{ text: string; note: string; anchor?: TextAnchor } | null>(null);
   // Translation State
   const [activeTranslation, setActiveTranslation] = useState<TranslationResult | null>(null);
   const [translationLoading, setTranslationLoading] = useState(false);
   const [lastSelectedText, setLastSelectedText] = useState("");
+
+  const resetReaderSelection = useCallback(() => {
+    translationRequest.current++;
+    setActiveTranslation(null);
+    setTranslationLoading(false);
+    selectedAnchor.current = undefined;
+    setLastSelectedText("");
+    setNoteDraft(null);
+    setFocusQuote(undefined);
+  }, []);
+  const setActiveChapterId = useCallback((id: string) => { resetReaderSelection(); setActiveChapterIdState(id); }, [resetReaderSelection]);
+  const setActiveBookId = useCallback((id: string) => { resetReaderSelection(); setActiveBookIdState(id); }, [resetReaderSelection]);
 
   // Drawers & Modals
   const [isTocOpen, setIsTocOpen] = useState(false);
@@ -123,9 +145,25 @@ export default function Home() {
   const [isHighlightsOpen, setIsHighlightsOpen] = useState(false);
   const [isVocabularyOpen, setIsVocabularyOpen] = useState(false);
   const [isLibraryOpen, setIsLibraryOpen] = useState(false);
+  const [isUnifiedSearchOpen, setIsUnifiedSearchOpen] = useState(false);
+  const [isUnifiedSearchLoading, setIsUnifiedSearchLoading] = useState(false);
+  const searchTriggerRef = useRef<HTMLElement | null>(null);
 
-  // Scroll Progress
-  const [scrollProgress, setScrollProgress] = useState(0);
+  const openUnifiedSearch = useCallback((trigger?: HTMLElement | null) => {
+    if (trigger) searchTriggerRef.current = trigger;
+    else if (typeof document !== "undefined" && document.activeElement instanceof HTMLElement) searchTriggerRef.current = document.activeElement;
+    setIsUnifiedSearchLoading(true);
+    setIsUnifiedSearchOpen(true);
+  }, []);
+  const closeUnifiedSearch = useCallback((restoreFocus = true) => {
+    setIsUnifiedSearchOpen(false);
+    setIsUnifiedSearchLoading(false);
+    if (restoreFocus) requestAnimationFrame(() => {
+      if (searchTriggerRef.current?.isConnected) searchTriggerRef.current.focus();
+    });
+  }, []);
+  const finishUnifiedSearchLoading = useCallback(() => setIsUnifiedSearchLoading(false), []);
+
   const [showWelcomeTip, setShowWelcomeTip] = useState(true);
 
   // Persist to localStorage
@@ -228,24 +266,18 @@ export default function Home() {
         pathname = cleanPath;
       }
 
-      if (
-        pathname === "/reader" ||
-        pathname === "/library" ||
-        pathname.startsWith("/library") ||
-        pathname.startsWith("/reader")
-      ) {
+      const params = new URLSearchParams(window.location.search);
+      const requestedId = pathname === "/book" ? params.get("book") : pathname.slice(1);
+      const requestedBook = books.find(book => book.id === requestedId);
+      if (pathname === "/reader" || pathname === "/library") {
         setActiveView("reader-library");
-      } else if (pathname.startsWith("/from-day-zero-to-zero-day-fa-gemini")) {
-        setActiveBookId("from-day-zero-to-zero-day-fa-gemini");
+      } else if (requestedBook) {
+        setActiveBookId(requestedBook.id);
+        const chapter = requestedBook.chapters.find(ch => ch.id === params.get("chapter"));
+        setActiveChapterId(chapter?.id || requestedBook.chapters[0].id);
         setActiveView("reader");
-      } else if (pathname.startsWith("/from-day-zero-to-zero-day-fa")) {
-        setActiveBookId("from-day-zero-to-zero-day-fa");
-        setActiveView("reader");
-      } else if (
-        pathname.startsWith("/from-day-zero-to-zero-day") ||
-        pathname.startsWith("/book")
-      ) {
-        setActiveView("reader");
+      } else if (pathname === "/book") {
+        setActiveView("reader-library");
       } else if (pathname.startsWith("/admin")) {
         setActiveView("admin");
       } else {
@@ -262,61 +294,60 @@ export default function Home() {
     syncFromUrl();
     window.addEventListener("popstate", syncFromUrl);
     return () => window.removeEventListener("popstate", syncFromUrl);
-  }, []);
+  }, [books, setActiveBookId, setActiveChapterId]);
 
   useEffect(() => {
     try {
-      localStorage.setItem("smart_reader_highlights", JSON.stringify(highlights));
+      localStorage.setItem(libraryKey("highlights", libraryOwner), JSON.stringify(highlights));
     } catch {}
-  }, [highlights]);
+  }, [highlights, libraryOwner]);
 
   useEffect(() => {
     try {
-      localStorage.setItem("smart_reader_vocab", JSON.stringify(savedWords));
+      localStorage.setItem(libraryKey("vocab", libraryOwner), JSON.stringify(savedWords));
     } catch {}
-  }, [savedWords]);
-
-  // Scroll progress listener
-  useEffect(() => {
-    const handleScroll = () => {
-      const scrollTop = window.scrollY;
-      const docHeight = document.documentElement.scrollHeight - window.innerHeight;
-      if (docHeight > 0) {
-        const percent = Math.min(100, Math.max(0, (scrollTop / docHeight) * 100));
-        setScrollProgress(percent);
-      }
-    };
-
-    window.addEventListener("scroll", handleScroll, { passive: true });
-    return () => window.removeEventListener("scroll", handleScroll);
-  }, []);
+  }, [savedWords, libraryOwner]);
 
   // Active Book and Chapter
   const activeBook = books.find((b) => b.id === activeBookId) || books[0];
   const rawActiveChapter = activeBook.chapters.find((c) => c.id === activeChapterId) || activeBook.chapters[0];
-  const canonicalSlug = activeBook.id.replace(/-fa(-gemini)?$/, "");
+  const chapterContent = useChapterContent(rawActiveChapter, activeView === "reader");
+  const canonicalSlug = activeBook.podcastBookId || activeBook.id;
   const podcastOverrideUrl =
     siteSettings?.podcastOverrides?.[`${canonicalSlug}:${rawActiveChapter.id}`] ||
     rawActiveChapter.podcastUrl;
-  const activeChapter: Chapter = podcastOverrideUrl
-    ? { ...rawActiveChapter, podcastUrl: podcastOverrideUrl }
-    : rawActiveChapter;
+  const activeChapter: Chapter = useMemo(() => ({ ...rawActiveChapter, content: chapterContent.content, ...(podcastOverrideUrl ? { podcastUrl: podcastOverrideUrl } : {}) }), [rawActiveChapter, chapterContent.content, podcastOverrideUrl]);
+
+  // Remember only the chapter, once per navigation, including guest reading.
+  useEffect(() => {
+    if (activeView !== "reader") return;
+    try {
+      const key = `smart_reader_chapters_${libraryOwner}`;
+      const raw = JSON.parse(localStorage.getItem(key) || "{}");
+      const saved = raw && typeof raw === "object" && !Array.isArray(raw) ? raw : {};
+      saved[activeBook.id] = activeChapter.id;
+      localStorage.setItem(key, JSON.stringify(saved));
+    } catch {}
+  }, [activeView, libraryOwner, activeBook.id, activeChapter.id]);
 
   // Apply cloud sync data from a logged-in user (merging highlights & vocabulary safely)
   const applyUserSyncData = useCallback((user: RohamUser) => {
+    const sameOwner = ownerRef.current === user.id;
+    const localHighlights = sameOwner ? null : readLibrary<Highlight>("highlights", user.id);
+    const localWords = sameOwner ? null : readLibrary<SavedWord>("vocab", user.id);
+    ownerRef.current = user.id;
+    setLibraryOwner(user.id);
     setCurrentUser(user);
+    setActiveTranslation(null);
+    translationRequest.current++;
     const sync = user.syncData;
     if (!sync) return;
 
     if (sync.preferences) {
       setPreferences((prev) => ({ ...prev, ...sync.preferences }));
     }
-    if (Array.isArray(sync.highlights) && sync.highlights.length > 0) {
-      setHighlights((prev) => mergeById(prev, sync.highlights));
-    }
-    if (Array.isArray(sync.savedWords) && sync.savedWords.length > 0) {
-      setSavedWords((prev) => mergeById(prev, sync.savedWords));
-    }
+    setHighlights(prev => mergeById(localHighlights || prev, sync.highlights || []));
+    setSavedWords(prev => mergeById(localWords || prev, sync.savedWords || []));
     if (sync.updatedAt) {
       setLastSyncedAt(sync.updatedAt);
     }
@@ -354,7 +385,6 @@ export default function Home() {
             {
               bookId: activeBook.id,
               chapterId: activeChapter.id,
-              scrollProgress,
               updatedAt: new Date().toISOString(),
             },
           ],
@@ -366,7 +396,7 @@ export default function Home() {
         setIsSyncing(false);
       }
     },
-    [currentUser, preferences, highlights, savedWords, activeBook.id, activeChapter.id, scrollProgress]
+    [currentUser, preferences, highlights, savedWords, activeBook.id, activeChapter.id]
   );
 
   // Automatically sync to server when user changes chapter, highlights, vocabulary, or preferences
@@ -382,7 +412,6 @@ export default function Home() {
           {
             bookId: activeBook.id,
             chapterId: activeChapter.id,
-            scrollProgress,
             updatedAt: new Date().toISOString(),
           },
         ],
@@ -395,7 +424,7 @@ export default function Home() {
         .catch(() => {});
     }, 1200);
     return () => clearTimeout(timer);
-  }, [currentUser, preferences, highlights, savedWords, activeBook.id, activeChapter.id, scrollProgress]);
+  }, [currentUser, preferences, highlights, savedWords, activeBook.id, activeChapter.id]);
 
   // Update preferences helper
   const handleUpdatePreferences = (newPrefs: Partial<ReaderPreferences>) => {
@@ -404,6 +433,8 @@ export default function Home() {
 
   // Translation request handler (PHP backend on host)
   const fetchTranslation = useCallback(async (textToTranslate: string, contextString: string) => {
+    const request = ++translationRequest.current;
+    setActiveTranslation(null);
     setTranslationLoading(true);
     setLastSelectedText(textToTranslate);
 
@@ -419,6 +450,7 @@ export default function Home() {
 
       if (res.ok) {
         const data: TranslationResult = await res.json();
+        if (request !== translationRequest.current) return;
         if (data && data.persianTranslation) {
           setActiveTranslation(data);
           return;
@@ -426,151 +458,81 @@ export default function Home() {
       }
       throw new Error("پاسخ نامعتبر از سرور ترجمه PHP");
     } catch {
+      if (request !== translationRequest.current) return;
       setActiveTranslation({
         text: textToTranslate,
-        persianTranslation: `ترجمه «${textToTranslate}»`,
+        persianTranslation: "ترجمه در دسترس نیست",
+        error: "سرویس ترجمه پاسخ معتبر نداد.",
         explanation: "سرویس ترجمه PHP در دسترس نیست یا خطایی رخ داده است.",
         examples: [],
       });
     } finally {
-      setTranslationLoading(false);
+      if (request === translationRequest.current) setTranslationLoading(false);
     }
   }, []);
 
-  const handleWordClick = (word: string, surroundingSentence: string) => {
+  const rememberSelection = useCallback((text: string) => {
+    const root = document.getElementById("chapter-article-body");
+    const selection = root && captureSelection(root);
+    selectedAnchor.current = selection?.text === text.trim() ? selection.anchor : undefined;
+    selectedContext.current = selection ? `${selection.anchor.prefix}${selection.text}${selection.anchor.suffix}` : text;
+  }, []);
+  const addHighlight = useCallback((text: string, color: Highlight["color"], anchor?: TextAnchor, note?: string) => {
+    const item: Highlight = { id: crypto.randomUUID(), bookId: activeBook.id, chapterId: activeChapter.id,
+      text: text.trim(), color, anchor, note, createdAt: new Date().toISOString() };
+    setHighlights(prev => {
+      const existing = prev.find(h => h.bookId === item.bookId && h.chapterId === item.chapterId && h.text === item.text && h.anchor?.start === anchor?.start);
+      return existing ? prev.map(h => h.id === existing.id ? { ...h, color, note: note ?? h.note, updatedAt: new Date().toISOString() } : h) : [item, ...prev];
+    });
+  }, [activeBook.id, activeChapter.id]);
+  const handleWordClick = useCallback((word: string, surroundingSentence: string, anchor?: TextAnchor) => {
     setShowWelcomeTip(false);
+    selectedAnchor.current = anchor;
+    selectedContext.current = surroundingSentence;
     fetchTranslation(word, surroundingSentence);
-  };
-
-  const handleSelectionAction = (selectedText: string, action: "translate" | "highlight" | "note") => {
+  }, [fetchTranslation]);
+  const handleSelectionAction = useCallback((text: string, action: "translate" | "highlight" | "note") => {
     setShowWelcomeTip(false);
-    if (action === "translate") {
-      fetchTranslation(selectedText, selectedText);
-    } else if (action === "highlight") {
-      const newHl: Highlight = {
-        id: `hl-${Date.now()}`,
-        bookId: activeBook.id,
-        chapterId: activeChapter.id,
-        text: selectedText,
-        color: "yellow",
-        createdAt: new Date().toISOString(),
-      };
-      setHighlights((prev) => [newHl, ...prev]);
-    } else if (action === "note") {
-      const noteContent = window.prompt("یادداشت خود را برای این متن وارد کنید:");
-      if (noteContent) {
-        const newHl: Highlight = {
-          id: `hl-${Date.now()}`,
-          bookId: activeBook.id,
-          chapterId: activeChapter.id,
-          text: selectedText,
-          color: "blue",
-          note: noteContent,
-          createdAt: new Date().toISOString(),
-        };
-        setHighlights((prev) => [newHl, ...prev]);
-      }
-    }
-  };
-
+    rememberSelection(text);
+    if (action === "translate") fetchTranslation(text, selectedContext.current);
+    else if (action === "highlight") addHighlight(text, "yellow", selectedAnchor.current);
+    else setNoteDraft({ text, note: "", anchor: selectedAnchor.current });
+  }, [rememberSelection, fetchTranslation, addHighlight]);
   const handleSaveWord = (trans: TranslationResult) => {
-    const isAlreadySaved = savedWords.some((w) => w.word.toLowerCase() === trans.text.toLowerCase());
-    if (isAlreadySaved) {
-      setSavedWords((prev) => prev.filter((w) => w.word.toLowerCase() !== trans.text.toLowerCase()));
-      return;
-    }
-
-    const newSaved: SavedWord = {
-      id: `w-${Date.now()}`,
-      word: trans.text,
-      translation: trans.persianTranslation,
-      explanation: trans.explanation || "",
-      phonetic: trans.phonetic,
-      partOfSpeech: trans.partOfSpeech,
-      bookTitle: activeBook.title,
-      savedAt: new Date().toISOString(),
-    };
-    setSavedWords((prev) => [newSaved, ...prev]);
+    if (trans.error) return;
+    setSavedWords(prev => {
+      if (prev.some(w => normalizeSearch(w.word) === normalizeSearch(trans.text) && (w.bookId === activeBook.id || (!w.bookId && w.bookTitle === activeBook.title)))) return prev;
+      return [{ id: crypto.randomUUID(), word: trans.text.trim(), translation: trans.persianTranslation,
+        explanation: trans.explanation || "", phonetic: trans.phonetic, partOfSpeech: trans.partOfSpeech,
+        bookTitle: activeBook.title, bookId: activeBook.id, chapterId: activeChapter.id,
+        contextSentence: selectedContext.current, savedAt: new Date().toISOString() }, ...prev];
+    });
   };
-
-  const handleAddHighlightFromCard = (color: "yellow" | "green" | "blue" | "pink" | "purple") => {
-    if (!lastSelectedText) return;
-    const newHl: Highlight = {
-      id: `hl-${Date.now()}`,
-      bookId: activeBook.id,
-      chapterId: activeChapter.id,
-      text: lastSelectedText,
-      color,
-      createdAt: new Date().toISOString(),
-    };
-    setHighlights((prev) => [newHl, ...prev]);
+  const handleAddHighlightFromCard = (color: Highlight["color"]) => {
+    if (lastSelectedText) addHighlight(lastSelectedText, color, selectedAnchor.current);
   };
-
   const handleAddNoteFromCard = () => {
-    if (!lastSelectedText) return;
-    const noteText = window.prompt("یادداشت خود را برای این عبارت وارد کنید:");
-    if (noteText) {
-      const newHl: Highlight = {
-        id: `hl-${Date.now()}`,
-        bookId: activeBook.id,
-        chapterId: activeChapter.id,
-        text: lastSelectedText,
-        color: "yellow",
-        note: noteText,
-        createdAt: new Date().toISOString(),
-      };
-      setHighlights((prev) => [newHl, ...prev]);
-    }
+    if (lastSelectedText) setNoteDraft({ text: lastSelectedText, note: "", anchor: selectedAnchor.current });
   };
 
-  const isDayZeroBook = [
-    "from-day-zero-to-zero-day",
-    "from-day-zero-to-zero-day-fa",
-    "from-day-zero-to-zero-day-fa-gemini",
-  ].includes(activeBook.id);
-
-  const DAY_ZERO_TRANSLATIONS = [
-    { bookId: "from-day-zero-to-zero-day", label: "نسخه انگلیسی (English)" },
-    { bookId: "from-day-zero-to-zero-day-fa", label: "ترجمه استاد GLM" },
-    { bookId: "from-day-zero-to-zero-day-fa-gemini", label: "ترجمه استاد Gemini" },
-  ];
-
+  const availableEditions = editionsOf(books, activeBook);
   const [isTranslationPickerOpen, setIsTranslationPickerOpen] = useState(false);
-
-  const targetLanguageLabel =
-    activeBook.id === "from-day-zero-to-zero-day"
-      ? "مشاهده نسخه فارسی"
-      : activeBook.id === "from-day-zero-to-zero-day-fa-gemini"
-        ? "ترجمه استاد Gemini"
-        : "ترجمه استاد GLM";
-
-  const handleSelectDayZeroTranslation = (bookId: string) => {
-    if (bookId === activeBook.id) {
-      setIsTranslationPickerOpen(false);
-      return;
-    }
-    const targetBook = books.find((b) => b.id === bookId);
+  const targetLanguageLabel = activeBook.editionLabel || activeBook.language.toUpperCase();
+  const handleSelectEdition = (bookId: string) => {
+    const targetBook = availableEditions.find(book => book.id === bookId);
     if (targetBook) {
-      const currentIdx = activeBook.chapters.findIndex((c) => c.id === activeChapterId);
+      const chapter = correspondingChapter(activeChapter, targetBook);
       setActiveBookId(targetBook.id);
-      if (currentIdx >= 0 && targetBook.chapters[currentIdx]) {
-        setActiveChapterId(targetBook.chapters[currentIdx].id);
-      } else {
-        setActiveChapterId(targetBook.chapters[0].id);
-      }
-      try {
-        localStorage.setItem("smart_reader_dayzero_translation", bookId);
-      } catch {}
+      setActiveChapterId(chapter.id);
+      window.history.pushState(null, "", readerUrl(targetBook.id, chapter.id));
+      try { localStorage.setItem("smart_reader_active_book", bookId); } catch {}
     }
     setIsTranslationPickerOpen(false);
   };
-
-  const handleToggleDayZeroLanguage = () => {
-    setIsTranslationPickerOpen(true);
-  };
+  const handleToggleBookLanguage = () => setIsTranslationPickerOpen(true);
 
   const isWordSaved = activeTranslation
-    ? savedWords.some((w) => w.word.toLowerCase() === activeTranslation.text.toLowerCase())
+    ? savedWords.some(w => normalizeSearch(w.word) === normalizeSearch(activeTranslation.text) && (w.bookId === activeBook.id || (!w.bookId && w.bookTitle === activeBook.title)))
     : false;
 
   // Library data export / import
@@ -614,10 +576,11 @@ export default function Home() {
     }
   };
 
-  const handleEnterBook = () => {
+  const handleEnterBook = (bookId = activeBook.id, chapterId?: string) => {
+    try { localStorage.setItem("smart_reader_active_book", bookId); } catch {}
     setActiveView("reader");
     if (typeof window !== "undefined") {
-      window.history.pushState(null, "", "/from-day-zero-to-zero-day");
+      window.history.pushState(null, "", readerUrl(bookId, chapterId || books.find(book => book.id === bookId)?.chapters.find(ch => ch.id === activeChapterId)?.id));
       window.scrollTo({ top: 0, behavior: "smooth" });
     }
   };
@@ -681,10 +644,48 @@ export default function Home() {
   const handleJumpToChapter = (bookId: string, chapterId: string) => {
     setActiveBookId(bookId);
     setActiveChapterId(chapterId);
-    handleEnterBook();
+    handleEnterBook(bookId, chapterId);
   };
 
+  const navigateSearch = (target: SearchTarget) => {
+    if (target.type === "blog" && target.slug) return handleOpenBlogPostFromCms(target.slug);
+    if (target.type === "news" && target.slug) return handleOpenNewsFromCms(target.slug);
+    const book = books.find(b => b.id === target.bookId);
+    if (!book) { setIsVocabularyOpen(true); return; }
+    const chapter = book.chapters.find(c => c.id === target.chapterId) || book.chapters.find(c => target.text && normalizeSearch(c.content).includes(normalizeSearch(target.text))) || book.chapters[0];
+    handleJumpToChapter(book.id, chapter.id);
+    setFocusQuote({ text: target.text || "", anchor: target.anchor });
+  };
   const globalAuthModal = (
+    <>
+    {deletedItem && deletedItem.owner === libraryOwner && <div role="status" className="fixed bottom-5 right-4 z-[120] bg-slate-900 text-white rounded-xl p-3 shadow-lg flex gap-3 text-sm">
+      <span>مورد حذف شد.</span><button className="text-emerald-300" onClick={() => {
+        if (deletedItem.highlight) setHighlights(prev => [deletedItem.highlight!, ...prev.filter(h => h.id !== deletedItem.highlight!.id)]);
+        if (deletedItem.word) setSavedWords(prev => [deletedItem.word!, ...prev.filter(w => w.id !== deletedItem.word!.id)]);
+        setDeletedItem(null);
+      }}>بازگردانی</button><button aria-label="بستن پیام حذف" onClick={() => setDeletedItem(null)}>×</button>
+    </div>}
+    <UnifiedSearch
+      books={books}
+      highlights={highlights}
+      words={savedWords}
+      onNavigate={navigateSearch}
+      isOpen={isUnifiedSearchOpen}
+      onOpen={openUnifiedSearch}
+      onClose={closeUnifiedSearch}
+      loading={isUnifiedSearchLoading}
+      onLoadComplete={finishUnifiedSearchLoading}
+    />
+    {noteDraft && <div className="fixed inset-0 z-[110] bg-black/60 flex items-center justify-center p-4" onClick={() => setNoteDraft(null)}>
+      <form role="dialog" aria-modal="true" aria-label="یادداشت جدید" dir="rtl" className="bg-white dark:bg-slate-900 text-slate-900 dark:text-white rounded-2xl p-5 w-full max-w-lg space-y-4"
+        onClick={event => event.stopPropagation()} onKeyDown={event => { if (event.key === "Escape") setNoteDraft(null); }}
+        onSubmit={event => { event.preventDefault(); if (!noteDraft.note.trim()) return; addHighlight(noteDraft.text, "blue", noteDraft.anchor, noteDraft.note.trim()); setNoteDraft(null); }}>
+        <h2 className="font-bold">یادداشت برای متن انتخاب‌شده</h2>
+        <p dir="auto" className="max-h-32 overflow-y-auto text-sm">{noteDraft.text}</p>
+        <textarea autoFocus aria-label="متن یادداشت" required value={noteDraft.note} onChange={event => setNoteDraft({ ...noteDraft, note: event.target.value })} rows={5} className="w-full border rounded-lg p-3 bg-transparent" />
+        <div className="flex gap-3"><button type="submit" disabled={!noteDraft.note.trim()} className="bg-blue-700 text-white px-4 py-2 rounded-lg disabled:opacity-40">ذخیره یادداشت</button><button type="button" onClick={() => setNoteDraft(null)}>انصراف</button></div>
+      </form>
+    </div>}
     <AuthAccountModal
       isOpen={isAuthModalOpen}
       onClose={() => setIsAuthModalOpen(false)}
@@ -694,6 +695,12 @@ export default function Home() {
       }}
       onLogout={() => {
         setCurrentUser(null);
+        ownerRef.current = "guest";
+        setLibraryOwner("guest");
+        setHighlights(readLibrary("highlights", "guest"));
+        setSavedWords(readLibrary("vocab", "guest"));
+        translationRequest.current++;
+        setActiveTranslation(null);
         setLastSyncedAt(null);
       }}
       onTriggerManualSync={() => triggerCloudSync("merge")}
@@ -706,6 +713,7 @@ export default function Home() {
       onJumpToChapter={handleJumpToChapter}
       onOpenAdminPanel={handleOpenAdmin}
     />
+    </>
   );
 
   // Render Admin Panel View (/admin)
@@ -722,6 +730,7 @@ export default function Home() {
           initialTab={adminInitialTab}
           onOpenBlogPost={handleOpenBlogPostFromCms}
           onOpenNewsArticle={handleOpenNewsFromCms}
+          onOpenSearch={openUnifiedSearch}
           portalTheme={portalTheme}
           onToggleTheme={handleTogglePortalTheme}
         />
@@ -777,6 +786,7 @@ export default function Home() {
           currentUser={currentUser}
           onOpenAuth={() => setIsAuthModalOpen(true)}
           onOpenAdmin={handleOpenAdmin}
+          onOpenSearch={openUnifiedSearch}
           portalTheme={portalTheme}
           onTogglePortalTheme={handleTogglePortalTheme}
         />
@@ -788,6 +798,8 @@ export default function Home() {
               onOpenReader={() => handleOpenReader()}
               onOpenEarlyAccess={() => setIsEarlyAccessOpen(true)}
               onOpenConsultation={() => setIsConsultationOpen(true)}
+              onOpenBlog={handleOpenBlogPostFromCms}
+              onOpenNews={handleOpenNewsFromCms}
               portalTheme={portalTheme}
             />
           )}
@@ -891,7 +903,15 @@ export default function Home() {
           book={activeBook}
           preferences={preferences}
           onUpdatePreferences={handleUpdatePreferences}
-          onSelectBook={handleEnterBook}
+          books={books}
+          onSelectBook={(bookId) => {
+            const book = books.find(b => b.id === bookId);
+            if (!book) return;
+            let lastChapter = currentUser?.syncData?.readingProgress?.find(progress => progress.bookId === book.id)?.chapterId;
+            try { lastChapter = JSON.parse(localStorage.getItem(`smart_reader_chapters_${libraryOwner}`) || "{}")[book.id] || lastChapter; } catch {}
+            const chapter = book.chapters.find(ch => ch.id === lastChapter) || book.chapters[0];
+            handleJumpToChapter(book.id, chapter.id);
+          }}
           onBackToPortal={handleBackToPortal}
           onOpenToc={() => setIsTocOpen(true)}
           onOpenSettings={() => setIsSettingsOpen(true)}
@@ -903,6 +923,7 @@ export default function Home() {
           currentUser={currentUser}
           onOpenAuth={() => setIsAuthModalOpen(true)}
           onOpenAdmin={handleOpenAdmin}
+          onOpenSearch={openUnifiedSearch}
         />
 
         <TableOfContentsDrawer
@@ -918,7 +939,7 @@ export default function Home() {
           onSelectChapter={(chapter) => {
             setActiveChapterId(chapter.id);
             setIsTocOpen(false);
-            handleEnterBook();
+            handleEnterBook(activeBook.id, chapter.id);
           }}
         />
 
@@ -934,16 +955,18 @@ export default function Home() {
           onClose={() => setIsHighlightsOpen(false)}
           highlights={highlights.filter((h) => h.bookId === activeBook.id)}
           chapters={activeBook.chapters}
-          onDeleteHighlight={(id) => setHighlights((prev) => prev.filter((h) => h.id !== id))}
+          onUpdateColor={(id, color) => setHighlights(prev => prev.map(h => h.id === id ? { ...h, color, updatedAt: new Date().toISOString() } : h))}
+          onDeleteHighlight={(id) => { setDeletedItem({ owner: libraryOwner, highlight: highlights.find(h => h.id === id) }); setHighlights(prev => prev.filter(h => h.id !== id)); }}
           onUpdateNote={(id, note) => {
             setHighlights((prev) =>
-              prev.map((h) => (h.id === id ? { ...h, note } : h))
+              prev.map((h) => (h.id === id ? { ...h, note, updatedAt: new Date().toISOString() } : h))
             );
           }}
-          onNavigateToChapter={(chapterId) => {
+          onNavigateToChapter={(chapterId, highlight) => {
             setActiveChapterId(chapterId);
+            setFocusQuote(highlight ? { text: highlight.text, anchor: highlight.anchor } : undefined);
             setIsHighlightsOpen(false);
-            handleEnterBook();
+            handleEnterBook(activeBook.id, chapterId);
           }}
         />
 
@@ -951,7 +974,9 @@ export default function Home() {
           isOpen={isVocabularyOpen}
           onClose={() => setIsVocabularyOpen(false)}
           savedWords={savedWords}
-          onDeleteWord={(id) => setSavedWords((prev) => prev.filter((w) => w.id !== id))}
+          onUpdateWord={word => setSavedWords(prev => prev.map(w => w.id === word.id ? { ...word, updatedAt: new Date().toISOString() } : w))}
+          onNavigateToWord={word => navigateSearch({ type: "word", bookId: word.bookId || books.find(b => b.title === word.bookTitle)?.id, chapterId: word.chapterId, text: word.word })}
+          onDeleteWord={(id) => { setDeletedItem({ owner: libraryOwner, word: savedWords.find(w => w.id === id) }); setSavedWords(prev => prev.filter(w => w.id !== id)); }}
         />
 
         <LibraryDataModal
@@ -971,7 +996,7 @@ export default function Home() {
   return (
     <div
       id="app-root"
-      className={`min-h-screen flex flex-col transition-colors duration-200 theme-${preferences.theme}`}
+      className={`min-h-screen min-h-dvh flex flex-col transition-colors duration-200 theme-${preferences.theme}`}
       style={{
         backgroundColor: "var(--bg-reader)",
         color: "var(--text-main)",
@@ -990,15 +1015,15 @@ export default function Home() {
         onOpenLibrary={() => setIsLibraryOpen(true)}
         highlightsCount={highlights.filter((h) => h.bookId === activeBook.id).length}
         savedWordsCount={savedWords.length}
-        scrollProgress={scrollProgress}
-        isDayZeroBook={isDayZeroBook}
+        hasEditions={availableEditions.length > 1}
         targetLanguageLabel={targetLanguageLabel}
-        onToggleBookLanguage={handleToggleDayZeroLanguage}
+        onToggleBookLanguage={handleToggleBookLanguage}
         onBackToPortal={handleBackToPortal}
         onBackToLibrary={() => handleOpenReader()}
         currentUser={currentUser}
         onOpenAuth={() => setIsAuthModalOpen(true)}
         onOpenAdmin={handleOpenAdmin}
+          onOpenSearch={openUnifiedSearch}
       />
 
       {/* Helpful Quick Tip Banner */}
@@ -1011,7 +1036,7 @@ export default function Home() {
           <div className="flex items-center gap-2">
             <Sparkles className="w-4 h-4 text-blue-600 dark:text-blue-400 shrink-0" />
             <span className="text-[11px] sm:text-xs leading-relaxed">
-              <strong>راهنمای سریع:</strong> با کلیک یا لمس هر کلمه، ترجمه و تلفظ آن را ببینید. برای تنظیم اندازه قلم و تم از نوار پایین صفحه استفاده کنید.
+              <strong>راهنمای سریع:</strong> برای ترجمه روی واژهٔ انگلیسی بزنید؛ اندازهٔ قلم از نوار پایین و پوسته و ابزارهای بیشتر از بالای صفحه در دسترس است.
             </span>
           </div>
           <button
@@ -1025,14 +1050,18 @@ export default function Home() {
 
       {/* Main Chapter Content */}
       <main className="flex-1 w-full">
-        <ChapterViewer
+        {chapterContent.loading ? <div role="status" className="p-12 text-center">در حال دریافت متن فصل…</div>
+          : chapterContent.error ? <div role="alert" className="p-12 text-center space-y-3"><p>{chapterContent.error}</p><button onClick={chapterContent.retry} className="bg-emerald-700 text-white px-4 py-2 rounded-lg">تلاش دوباره</button></div>
+          : <ChapterViewer
           chapter={activeChapter}
           bookId={activeBook.id}
+          podcastBookId={activeBook.podcastBookId}
           preferences={preferences}
           highlights={highlights}
+          focusQuote={focusQuote}
           onWordClick={handleWordClick}
           onSelectionAction={handleSelectionAction}
-        />
+        />}
 
         {/* Chapter Navigation Bottom Bar */}
         <ChapterBottomBar
@@ -1040,7 +1069,7 @@ export default function Home() {
           chapters={activeBook.chapters}
           onSelectChapter={(ch) => {
             startTransition(() => {
-              setActiveChapterId(ch.id);
+              handleJumpToChapter(activeBook.id, ch.id);
             });
           }}
           onBackToPortal={handleBackToPortal}
@@ -1051,7 +1080,7 @@ export default function Home() {
       <TranslationCard
         translation={activeTranslation}
         loading={translationLoading}
-        onClose={() => setActiveTranslation(null)}
+        onClose={() => { translationRequest.current++; setTranslationLoading(false); setActiveTranslation(null); }}
         onSaveWord={handleSaveWord}
         onAddHighlight={handleAddHighlightFromCard}
         onAddNote={handleAddNoteFromCard}
@@ -1065,7 +1094,7 @@ export default function Home() {
         activeBook={activeBook}
         activeChapter={activeChapter}
         onSelectChapter={(ch) => {
-          setActiveChapterId(ch.id);
+          handleJumpToChapter(activeBook.id, ch.id);
         }}
         onBackToPortal={handleBackToPortal}
         onBackToLibrary={() => handleOpenReader()}
@@ -1085,14 +1114,16 @@ export default function Home() {
         onClose={() => setIsHighlightsOpen(false)}
         highlights={highlights.filter((h) => h.bookId === activeBook.id)}
         chapters={activeBook.chapters}
-        onDeleteHighlight={(id) => setHighlights((prev) => prev.filter((h) => h.id !== id))}
+        onUpdateColor={(id, color) => setHighlights(prev => prev.map(h => h.id === id ? { ...h, color, updatedAt: new Date().toISOString() } : h))}
+          onDeleteHighlight={(id) => { setDeletedItem({ owner: libraryOwner, highlight: highlights.find(h => h.id === id) }); setHighlights(prev => prev.filter(h => h.id !== id)); }}
         onUpdateNote={(id, note) => {
           setHighlights((prev) =>
-            prev.map((h) => (h.id === id ? { ...h, note } : h))
+            prev.map((h) => (h.id === id ? { ...h, note, updatedAt: new Date().toISOString() } : h))
           );
         }}
-        onNavigateToChapter={(chapterId) => {
+        onNavigateToChapter={(chapterId, highlight) => {
           setActiveChapterId(chapterId);
+          setFocusQuote(highlight ? { text: highlight.text, anchor: highlight.anchor } : undefined);
         }}
       />
 
@@ -1101,7 +1132,9 @@ export default function Home() {
         isOpen={isVocabularyOpen}
         onClose={() => setIsVocabularyOpen(false)}
         savedWords={savedWords}
-        onDeleteWord={(id) => setSavedWords((prev) => prev.filter((w) => w.id !== id))}
+        onUpdateWord={word => setSavedWords(prev => prev.map(w => w.id === word.id ? { ...word, updatedAt: new Date().toISOString() } : w))}
+        onNavigateToWord={word => navigateSearch({ type: "word", bookId: word.bookId || books.find(b => b.title === word.bookTitle)?.id, chapterId: word.chapterId, text: word.word })}
+        onDeleteWord={(id) => { setDeletedItem({ owner: libraryOwner, word: savedWords.find(w => w.id === id) }); setSavedWords(prev => prev.filter(w => w.id !== id)); }}
       />
 
       {/* Library Data (export / import) Modal */}
@@ -1114,7 +1147,7 @@ export default function Home() {
         onImport={handleImportLibrary}
       />
 
-      {/* Day Zero Translation Picker Modal */}
+      {/* Available editions for this work */}
       {isTranslationPickerOpen && (
         <div
           id="translation-picker-backdrop"
@@ -1142,15 +1175,15 @@ export default function Home() {
             </div>
             <div className="p-3 sm:p-4 space-y-2">
               <p className="text-xs text-slate-500 dark:text-slate-400 px-1 pb-1">
-                فصل فعلی در نسخه انتخابی حفظ می‌شود:
+                در صورت وجود، فصل متناظر باز می‌شود؛ در غیر این صورت از ابتدای نسخه شروع می‌کنید:
               </p>
-              {DAY_ZERO_TRANSLATIONS.map((option) => {
-                const isActive = option.bookId === activeBook.id;
+              {availableEditions.map((edition) => {
+                const isActive = edition.id === activeBook.id;
                 return (
                   <button
-                    key={option.bookId}
-                    id={`translation-option-${option.bookId}`}
-                    onClick={() => handleSelectDayZeroTranslation(option.bookId)}
+                    key={edition.id}
+                    id={`translation-option-${edition.id}`}
+                    onClick={() => handleSelectEdition(edition.id)}
                     className={`w-full flex items-center justify-between px-4 py-3 rounded-xl border text-sm font-semibold transition-all ${
                       isActive
                         ? "bg-emerald-600 border-emerald-600 text-white shadow-sm"
@@ -1165,7 +1198,7 @@ export default function Home() {
                             : "text-emerald-600 dark:text-emerald-400"
                         }`}
                       />
-                      <span>{option.label}</span>
+                      <span>{edition.editionLabel || edition.language.toUpperCase()}</span>
                     </span>
                     {isActive && <CheckCircle2 className="w-4 h-4" />}
                   </button>

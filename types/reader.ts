@@ -8,6 +8,9 @@ export interface Chapter {
   readingTimeMinutes: number;
   content: string; // Markdown / structured HTML with code blocks
   podcastUrl?: string;
+  canonicalId?: string;
+  sourcePages?: [number, number];
+  contentUrl?: string;
 }
 
 export interface Book {
@@ -20,6 +23,11 @@ export interface Book {
   chapters: Chapter[];
   createdAt?: string;
   isCustom?: boolean;
+  workId?: string;
+  editionLabel?: string;
+  podcastBookId?: string;
+  searchIndexUrl?: string;
+  source?: { format: 'pdf'; fileName: string; sha256?: string; mode?: 'text' | 'facsimile' };
 }
 
 export interface Highlight {
@@ -30,6 +38,15 @@ export interface Highlight {
   color: 'yellow' | 'green' | 'blue' | 'pink' | 'purple';
   note?: string;
   createdAt: string;
+  anchor?: TextAnchor;
+  updatedAt?: string;
+}
+
+export interface TextAnchor {
+  start: number;
+  end: number;
+  prefix: string;
+  suffix: string;
 }
 
 export interface SavedWord {
@@ -41,7 +58,10 @@ export interface SavedWord {
   partOfSpeech?: string;
   contextSentence?: string;
   bookTitle: string;
+  bookId?: string;
+  chapterId?: string;
   savedAt: string;
+  updatedAt?: string;
 }
 
 export interface ReaderPreferences {
@@ -56,6 +76,7 @@ export interface ReaderPreferences {
 }
 
 export interface TranslationResult {
+  error?: string;
   text: string;
   persianTranslation: string;
   phonetic?: string;

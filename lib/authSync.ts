@@ -3,7 +3,8 @@ import { Highlight, ReaderPreferences, SavedWord } from "@/types/reader";
 export interface BookReadingProgress {
   bookId: string;
   chapterId: string;
-  scrollProgress: number;
+  /** Optional legacy field; new progress stores only book/chapter identity. */
+  scrollProgress?: number;
   updatedAt: string;
 }
 
@@ -52,7 +53,6 @@ export interface SiteSettings {
   allowRegistration: boolean;
   defaultTheme: "light" | "sepia" | "dark" | "oled";
   defaultFontSize: number;
-  geminiApiKey?: string;
   podcastOverrides: Record<string, string>;
   updatedAt: string;
 }
@@ -83,7 +83,6 @@ export function getDefaultSettings(): SiteSettings {
     allowRegistration: true,
     defaultTheme: "sepia",
     defaultFontSize: 18,
-    geminiApiKey: "",
     podcastOverrides: {},
     updatedAt: new Date().toISOString(),
   };
@@ -329,6 +328,7 @@ export async function submitPortalLead(params: {
   const res = await callPhpApi<{ ok: boolean; error?: string }>("/api/leads.php", {
     method: "POST",
     body: JSON.stringify(params),
+    signal: AbortSignal.timeout(20000),
   });
 
   return {

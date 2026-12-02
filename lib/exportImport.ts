@@ -24,6 +24,10 @@ function isHighlight(v: unknown): v is Highlight {
     typeof v.chapterId === "string" &&
     typeof v.text === "string" &&
     typeof v.createdAt === "string" &&
+    (v.anchor === undefined || (isRecord(v.anchor) && Number.isInteger(v.anchor.start) && Number.isInteger(v.anchor.end)
+      && (v.anchor.start as number) >= 0 && (v.anchor.end as number) > (v.anchor.start as number)
+      && typeof v.anchor.prefix === "string" && typeof v.anchor.suffix === "string")) &&
+    (v.note === undefined || typeof v.note === "string") &&
     typeof v.color === "string" &&
     ["yellow", "green", "blue", "pink", "purple"].includes(v.color as string)
   );
@@ -34,6 +38,12 @@ function isSavedWord(v: unknown): v is SavedWord {
     isRecord(v) &&
     typeof v.id === "string" &&
     typeof v.word === "string" &&
+    typeof v.translation === "string" &&
+    typeof v.explanation === "string" &&
+    typeof v.bookTitle === "string" &&
+    (v.contextSentence === undefined || typeof v.contextSentence === "string") &&
+    (v.bookId === undefined || typeof v.bookId === "string") &&
+    (v.chapterId === undefined || typeof v.chapterId === "string") &&
     typeof v.savedAt === "string"
   );
 }
@@ -81,16 +91,28 @@ export function parseImportPayload(text: string): ParsedLibraryData {
     throw new Error("این فایل، فایل پشتیبان این کتابخوان نیست.");
   }
 
-  const highlights = Array.isArray(raw.highlights) ? raw.highlights.filter(isHighlight) : [];
-  const savedWords = Array.isArray(raw.savedWords) ? raw.savedWords.filter(isSavedWord) : [];
+  if ((raw.highlights !== undefined && !Array.isArray(raw.highlights)) || (raw.savedWords !== undefined && !Array.isArray(raw.savedWords))) {
+    throw new Error("ساختار فایل پشتیبان نامعتبر است.");
+  }
   const version = typeof raw.version === "number" ? raw.version : 0;
+  if (version > LIBRARY_EXPORT_VERSION) throw new Error("نسخه فایل پشتیبان جدیدتر از این کتابخوان است.");
+  const highlights = Array.isArray(raw.highlights) ? raw.highlights : [];
+  const savedWords = Array.isArray(raw.savedWords) ? raw.savedWords : [];
+  if (!highlights.every(isHighlight) || !savedWords.every(isSavedWord)) {
+    throw new Error("اطلاعات فایل پشتیبان ناقص یا نامعتبر است؛ هیچ داده‌ای وارد نشد.");
+  }
 
   return { highlights, savedWords, version };
 }
 
-/** Merge imported items with existing ones, keeping items whose id already exists. */
+/** Merge by stable id; explicit newer edits win, legacy duplicates keep the local value. */
 export function mergeById<T extends { id: string }>(existing: T[], incoming: T[]): T[] {
-  const existingIds = new Set(existing.map((item) => item.id));
-  const fresh = incoming.filter((item) => !existingIds.has(item.id));
-  return [...fresh, ...existing];
+  const map = new Map(existing.map(item => [item.id, item]));
+  for (const item of incoming) {
+    const previous = map.get(item.id);
+    const updated = (item as { updatedAt?: string }).updatedAt;
+    const previousUpdated = (previous as { updatedAt?: string } | undefined)?.updatedAt;
+    if (!previous || (updated && (!previousUpdated || updated > previousUpdated))) map.set(item.id, item);
+  }
+  return [...map.values()];
 }

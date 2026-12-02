@@ -1,100 +1,81 @@
-# Book Pipeline — Adding a New Book (End-to-End)
+# افزودن کتاب از PDF
 
-Reusable, config-driven tooling lives in `scripts/pipeline/`. All commands take the
-book id from `books.config.json` (root).
+رابط کتابخانه، مسیر کتاب و انتخاب نسخه‌ها از رجیستری ساخته می‌شوند؛ افزودن کتاب جدید نیاز به تغییر کد رابط ندارد.
 
-```
-PDF ──book:extract──► tmp_books/<id>/*.md ──book:build──► data/<dir>/*.ts + index ──register──► sampleBooks.ts
-                                     │
-                                     └──book:translate:prep──► translations/<id>/{chunks,prompts}
-                                                                    │ (LLM/agent translates each chunk)
-                                                                    ▼
-                                              translations/<id>/done ──book:translate:build──► data/<dir>_fa
-```
+## انتخاب روش ورود
 
-## One-time setup per book
+| روش | کاربرد | محدودیت |
+| --- | --- | --- |
+| `text` | PDF دارای متن قابل‌انتخاب؛ جستجو، ترجمه و هایلایت | خروجی پیش‌نویس است؛ جدول، شکل، ستون‌ها، فارسی و تورفتگی کد باید بازبینی شوند. |
+| `facsimile` | PDF اسکن‌شده یا دارای چیدمان پیچیده | تصویر صفحه اصلی حفظ و با کلیک بزرگ می‌شود؛ نوشته داخل تصویر قابل جستجو، ترجمه یا هایلایت متنی نیست. |
 
-1. Drop the PDF in the repo root (e.g. `newbook.pdf`).
-2. **Calibrate the extractor.** Look at font-size stats for a few pages to set
-   thresholds:
-   ```
-   npm run book:extract -- --book <id> --analyze 5 30 60
-   ```
-   Fill in `bodyFontSize`, `quoteFontSize`, `titleFontSize`, `yBounds` from the table.
-3. Add an entry to `books.config.json`:
-   ```jsonc
-   {
-     "id": "newbook",                          // stable! keys user progress
-     "pdfPath": "newbook.pdf",
-     "source": {
-       "chapters": [                            // page ranges per chapter (PDF page numbers)
-         { "file": "frontMatter", "title": "Front Matter", "pages": [1, 10], "isSpecial": true },
-         { "file": "chapter0", "title": "Chapter 0: ...", "pages": [11, 40] }
-       ],
-       "noisePatterns": ["^Page \\\\d+$"],       // running headers/footers to drop
-       "bodyFontSize": [95, 112],
-       "quoteFontSize": [86, 95],
-       "titleFontSize": 150,
-       "yBounds": [55, 740],
-       "figures": { "120": ["3-1", "3-2"] }    // page -> figure ids to crop (optional)
-     },
-     "output": {                               // English book target
-       "tmpDir": "tmp_books/newbook",
-       "chapterDir": "data/newbook",
-       "indexFile": "data/newbookBook.ts",
-       "exportName": "NEWBOOK_BOOK",
-       "book": { "id": "newbook", "title": "...", "author": "...",
-                 "description": "...", "language": "en", "coverGradient": "from-... to-..." }
-     },
-     "translation": {                          // Persian book target
-       "chapterDir": "data/newbook_fa",
-       "indexFile": "data/newbookBookFa.ts",
-       "exportName": "NEWBOOK_BOOK_FA",
-       "book": { "id": "newbook-fa", "title": "...", "author": "...",
-                 "description": "...", "language": "fa", "coverGradient": "..." }
-     }
-   }
-   ```
-   Per-chapter you may add `"titleFa": "فصل صفر: ..."` for Persian titles.
+برای جستجو و ترجمه PDF اسکن‌شده، ابتدا OCR انجام دهید و نتیجه را بازبینی کنید. این پروژه OCR خودکار یا تبدیل بی‌نقص هر PDF به متن ساختاریافته ندارد. حالت متنی در صورت نبود لایه متن، خطای صریح می‌دهد.
 
-## English edition (near-automatic)
+## مسیر قابل تکرار
+
+دستورها را از ریشه پروژه اجرا کنید. فایل اصلی جابه‌جا یا خودکار منتشر نمی‌شود.
 
 ```powershell
-npm run book:extract -- --book newbook --figures   # PDF -> tmp_books/newbook/*.md (+ public/images)
-# REVIEW the .md files: fix headings, table glitches, figure positions.
-# Insert images in markdown as: ![Figure 3-1](/images/fig-3-1.png)
-npm run book:build -- --book newbook --register    # md -> data/newbook/*.ts + index + registry
-npm run book:validate                              # structural checks
-npm run lint; if ($?) { npm run build }
+npm run book:init -- --id my-book --pdf "D:/Books/My Book.pdf" --title "عنوان کتاب" --author "نام نویسنده" --language fa --mode text
 ```
-Open `http://localhost:3000`, pick the book, skim a few chapters.
 
-## Persian edition (semi-automatic: chunked AI translation + human review)
+این دستور تنظیمات مستقل را به `books.config.json` اضافه می‌کند. اگر PDF نشانک‌های شماره‌دار فصل داشته باشد، استخراج‌گر آن‌ها را در هر سطحی از فهرست پیدا می‌کند و پیش‌گفتار و نمایه را هم نگه می‌دارد؛ در غیر این صورت از نشانک‌های سطح اول استفاده می‌کند. PDF بدون نشانک ابتدا یک فصل دارد. عنوان‌ها و بازه‌ها را بررسی کنید. شماره‌ها، شماره واقعی صفحه PDF از ۱ هستند؛ شماره چاپ‌شده ممکن است متفاوت باشد.
 
 ```powershell
-npm run book:translate:prep -- --book newbook          # -> translations/newbook/{chunks,prompts}
+npm run book:extract -- --book my-book
 ```
-For each `prompts/*.prompt.md`: give it to the translating agent/LLM and save the answer
-as the **same filename** in `translations/newbook/done/`. (An agent can batch this:
-"translate all prompts in translations/newbook/prompts to done/, obeying the prompt
-rules".) Keep the `chunks/` + `prompts/` dirs gitignored; keep `done/` and `final/`.
+
+خروجی‌ها:
+
+- `tmp_books/my-book/chapterN.md`: متن قابل ویرایش هر فصل؛ کامنت `source-page` منشأ صفحه را حفظ می‌کند.
+- `tmp_books/my-book/extraction-report.json`: هش فایل اصلی، تعداد صفحات، حجم متن صفحه‌ها، روش استخراج و هشدارها.
+- در حالت `text`: تصاویر جاسازی‌شده و شکل‌های برداریِ دارای کپشن در `public/books/my-book/images/` استخراج و نزدیک محل تقریبی‌شان در Markdown درج می‌شوند. جای تصاویر و ترتیب متن باید بازبینی شوند؛ برای خاموش‌کردن این مرحله از `--no-images` استفاده کنید یا `source.extractImages` را `false` بگذارید.
+- در حالت تصویری: `public/books/my-book/pages/N.png`؛ دارایی کتاب‌ها با هم تداخل ندارند.
+- استخراج‌گر، پاصفحه‌های تکرارشونده مانند `12 Chapter 3`، `Picking a Bug Bounty Program 5` و `xii Contents in Detail` را از متن حذف می‌کند. برای صفحاتی که متنشان روی تصویر تکرار می‌شود، `source.omitTextPages` را تنظیم کنید؛ استخراج تصویر همچنان انجام می‌شود.
+- برچسب‌های خودکارِ محل تصویر، شمارهٔ صفحهٔ PDF را به‌صورت کپشن نشان نمی‌دهند؛ کپشن واقعی شکل‌ها حفظ می‌شود.
+
+Markdown را از نظر کامل‌بودن متن، عنوان‌ها، جدول‌ها، ترتیب پاراگراف‌ها، کدها و تصاویر بازبینی کنید. استخراج دوباره فایل‌های موقت را بازتولید می‌کند؛ نسخه ویرایش‌شده را قبل از آن نگه دارید.
 
 ```powershell
-npm run book:translate:build -- --book newbook --register   # merge -> data/newbook_fa + registry
+npm run book:build -- --book my-book --reviewed --register
 npm run book:validate
-npm run lint; if ($?) { npm run build }
+npm run lint
+npm run build
 ```
 
-## Validation coverage (`npm run book:validate`)
+`--reviewed` برای مسیر جدید لازم است و تأیید می‌کند خروجی را بازبینی کرده‌اید. همه فصل‌ها پیش از تولید از نظر وجود، خالی‌نبودن و بسته‌بودن حصار کد بررسی می‌شوند. خروجی فصل‌ها در `data/books/my-book/`، مشخصات کتاب در `data/my-bookBook.ts` و ثبت آن در `data/sampleBooks.ts` انجام می‌شود. ثبت دوباره مدخل تکراری نمی‌سازد. متن فصل‌های جدید در `public/books/<id>/chapters/*.json` نگهداری و فقط هنگام بازشدن دریافت می‌شود؛ مشخصات فصل‌ها در رجیستری می‌ماند. `search.json` نمایه مستقل است و هنگام بازشدن جستجو دریافت می‌شود. متن کتاب‌های موجود برای سازگاری با روش قبلی حفظ شده است. کتاب پس از بیلد در کتابخانه و این مسیرها در دسترس است:
 
-- unbalanced code fences / stray backticks (breaks rendering)
-- missing chapter id, empty content, reading-time drift (>30%)
-- image refs pointing at files that don't exist in `public/`
-- FA books: paragraphs that look untranslated, ALL-CAPS English headings
+```text
+/book?book=my-book&chapter=ch-1
+/my-book/
+```
 
-## Rules for stability
+برای PDF اسکن‌شده در دستور اول `--mode facsimile` انتخاب کنید؛ ادامه مراحل یکسان است. تصاویر کتاب بزرگ می‌توانند حجیم باشند؛ `source.renderScale` کیفیت و حجم تصویر را تنظیم می‌کند.
 
-- **Never** change `Book.id`/`Chapter.id` of a published book (orphans user progress).
-- Chapter ids are generated as `ch-<n>` for `chapterN` files and the file name for
-  special chapters (`frontMatter`, `resources`) — matches the existing books.
-- Legacy one-off scripts in `scripts/` (root) are reference-only. Don't extend them.
+## قرارداد محتوا و نسخه‌ها
+
+منبع قابل ویرایش Markdown استاندارد با پشتیبانی GFM است: عنوان سطح ۱ تا ۶، فهرست تودرتو، نقل‌قول، جدول، تصویر، لینک و کد با حصار backtick یا tilde. کد و جدول فنی همیشه LTR و monospace هستند. متن فارسی جهت خودکار RTL می‌گیرد. HTML خام اجرا نمی‌شود. برای عنوان `# عنوان` بنویسید؛ `#include` داخل حصار کد باقی می‌ماند. متن اشتباه به‌صورت حدسی به عنوان تبدیل نمی‌شود.
+
+`Book.id` شناسه نسخه و `workId` شناسه مشترک اثر است. نسخه‌های یک اثر `workId` مشترک و `editionLabel` مستقل دارند. فصل متناظر با `canonicalId` یا `Chapter.id` پیدا می‌شود، نه شماره در آرایه. اگر متناظر وجود نداشته باشد، ابتدای نسخه باز می‌شود. برای انتشار نسخه جدید، کد انتخاب زبان را تغییر ندهید.
+
+برای ترجمه، بخش `translation` را طبق طرح JSON اضافه کنید، عنوان‌های فارسی را در `titleFa` بنویسید و اجرا کنید:
+
+```powershell
+npm run book:translate:prep -- --book my-book
+# prompts را ترجمه کنید و با همان نام در translations/my-book/done نگه دارید.
+npm run book:translate:build -- --book my-book --reviewed --register
+```
+
+ترجمه هوش مصنوعی خودکار اجرا نمی‌شود؛ نتیجه به بازبینی نیاز دارد. استخراج قدیمی کتاب موجود برای بازتولید حفظ شده است. شناسه کتاب‌ها و فصل‌های موجود تغییر نمی‌کند؛ سازنده شناسه منتشرشده را حفظ و تغییر متناقض را رد می‌کند.
+
+## آزمون
+
+```powershell
+node --test scripts/tests/reader.test.cjs scripts/tests/book-pipeline.test.cjs
+```
+
+آزمون ورود PDF یک کتاب مستقل دوصفحه‌ای را در پوشه موقت راه‌اندازی، استخراج، تولید، ثبت و بازتولید می‌کند و حالت تصویری را نیز اجرا می‌کند. آزمون رندر، Markdown فارسی، عنوان‌های ۵ و ۶، جدول با خانه خالی، کد، HTML خام و تطبیق نسخه‌ها را بررسی می‌کند.
+
+### Legacy English heading repair
+
+`scripts/pipeline/english-headings.json` and `scripts/pipeline/lib/englishHeadings.js` restore reviewed English section titles, including Summary. `buildBook.js` applies this only to the original English book. Fenced code stays intact; headings merged into prose are separated. Update the manifest for corrections rather than guessing headings from sentence length in the reader.

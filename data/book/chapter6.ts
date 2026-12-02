@@ -36,7 +36,11 @@ your dynamic analysis. Finally, you’ll practice symbolic analysis with angr
 
 to give you a sense of the possibilities of automating reverse engineering at
 
-scale. Code Coverage
+scale.
+
+## Code Coverage
+
+
 
 In software development, code coverage refers to the percentage of lines of
 
@@ -62,7 +66,11 @@ With dynamic analysis, on the other hand, it can be difficult and timeconsuming 
 
 It’s far more efficient to gather code coverage dynamically before switching
 
-to static analysis to quickly parse the instructions that handled the input. Applying Code Coverage for Compiled Binary Analysis
+to static analysis to quickly parse the instructions that handled the input.
+
+### Applying Code Coverage for Compiled Binary Analysis
+
+
 
 Modern code coverage tools use instrumentation rather than traditional
 
@@ -167,7 +175,7 @@ To gather code coverage with DynamoRIO and drcov, download and
 
 unpack the 8.0.0 release of DynamoRIO for Linux at https://github.com/
 
-### DynamoRIO/dynamorio/releases/tag/release_8.0.0-1 (the version is important
+DynamoRIO/dynamorio/releases/tag/release_8.0.0-1 (the version is important
 
 for compatibility with the visualization tools used later).
 
@@ -204,7 +212,11 @@ that lists the modules loaded by the process and their address information ❷.
 
 Finally, another table lists the basic blocks of instructions that were executed
 
-when running the command ❸. Visualizing Code Coverage with Lighthouse
+when running the command ❸.
+
+### Visualizing Code Coverage with Lighthouse
+
+
 
 It isn’t practical to read the code coverage log manually, due to its length
 
@@ -262,7 +274,6 @@ of the various functions in the program, as Figure 6-1 shows.
 
 ![Figure 6-1](/images/fig-6-1.png)
 
-
 *Figure 6-1: The Light Keeper window populated with coverage data*
 
 The table provides coverage data for each function, separated into rows.
@@ -288,7 +299,6 @@ the executed instructions that were captured by DynamoRIO have been
 highlighted, as in Figure 6-2.
 
 ![Figure 6-2](/images/fig-6-2.png)
-
 
 *Figure 6-2: The highlighted instructions and code in CodeBrowser*
 
@@ -316,7 +326,6 @@ general locations of highlights.
 
 ![Figure 6-3](/images/fig-6-3.png)
 
-
 *Figure 6-3: The function graph of main*
 
 If you zoom in to the highlighted blocks at the top of the graph, you’ll
@@ -341,7 +350,11 @@ reach other basic blocks in the program. While this “crossing the river by
 
 touching the stones” approach may be tedious, it’s far better than simply
 
-guessing which inputs are needed. Instead, you can combine dynamic testing with static analysis of the conditional branches in the program. Emulation
+guessing which inputs are needed. Instead, you can combine dynamic testing with static analysis of the conditional branches in the program.
+
+## Emulation
+
+
 
 Emulation is the process of converting and executing software built to run
 
@@ -519,7 +532,6 @@ main, as Figure 6-4 shows.
 
 ![Figure 6-4](/images/fig-6-4.png)
 
-
 *Figure 6-4: The coverage data of functions in httpd*
 
 That’s low coverage for an important function like main. As in the hello
@@ -541,7 +553,6 @@ These are the instructions that were executed shortly before exiting the main
 function.
 
 ![Figure 6-5](/images/fig-6-5.png)
-
 
 *Figure 6-5: The highlighted graph of the main function in httpd*
 
@@ -639,7 +650,6 @@ left for the old coverage file in the Select tab, as Figure 6-6 shows.
 
 ![Figure 6-6](/images/fig-6-6.png)
 
-
 *Figure 6-6: The Select tab in Light Keeper*
 
 This time, the coverage for the main function is about 24 percent
@@ -651,7 +661,6 @@ compare the highlighted blocks, you’ll see that the instructions corresponding
 options-parsing blocks are now being executed.
 
 ![Figure 6-7](/images/fig-6-7.png)
-
 
 *Figure 6-7: The new coverage of main in httpd*
 
@@ -679,7 +688,11 @@ This standard library function daemonizes the httpd process by detaching it
 
 from the controlling terminal and running it in the background as a forked
 
-process, causing the program to appear to exit when it’s actually still running. Hijacking API Calls
+process, causing the program to appear to exit when it’s actually still running.
+
+### Hijacking API Calls
+
+
 
 Often, programs behave in ways that make them difficult to analyze, such as
 
@@ -809,7 +822,11 @@ Now, when you run the script and try to visit http://127.0.0.1:8080 in the
 
 browser, you should be prompted for authentication, indicating the HTTP
 
-request is getting a proper response! Binding Virtual Paths
+request is getting a proper response!
+
+### Binding Virtual Paths
+
+
 
 Even after properly emulating a binary and bypassing troublesome behavior
 
@@ -925,7 +942,11 @@ Frida, Qiling, and other dynamic instrumentation frameworks provide
 
 you with a lot of flexibility to automate reverse engineering and exploit development tasks. As you gain experience in identifying common source-tosink paths, you can tap such frameworks to discover vulnerabilities at scale
 
-through generalized scripts, just like common rulesets in source code analysis tools. Symbolic Analysis
+through generalized scripts, just like common rulesets in source code analysis tools.
+
+## Symbolic Analysis
+
+
 
 What if you could “execute” a program without actually executing it?
 
@@ -1034,7 +1055,11 @@ the state, similar to a debugger. In addition, as angr is in active development
 
 and may introduce breaking changes, make sure to use version 9.2.108 to
 
-ensure the following exercises run correctly. Performing Symbolic Execution
+ensure the following exercises run correctly.
+
+### Performing Symbolic Execution
+
+
 
 The first step to symbolic analysis is performing symbolic execution, which
 
@@ -1180,7 +1205,11 @@ While the constraints appear fairly complex, if you look closer you will
 
 see familiar values that seem to correspond to the decimal values of the
 
-ASCII characters used in the if statements in the source code. Solving Constraints
+ASCII characters used in the if statements in the source code.
+
+### Solving Constraints
+
+
 
 After obtaining the constraints of a symbolic value at a point of the program you’re interested in, you can solve these constraints to get the concrete
 
@@ -1308,7 +1337,11 @@ present allows you to trace the flow of actual values across instructions, symbo
 
 occur, the number of states and constraints increases exponentially, leading
 
-to resource exhaustion. Writing SimProcedures
+to resource exhaustion.
+
+### Writing SimProcedures
+
+
 
 Even running a simple library function like strlen on a symbolic string could
 
@@ -1446,7 +1479,11 @@ specific inputs required to reach a particular sink or basic block. In addition,
 
 you to perform source-to-sink analysis of binaries at scale without needing a
 
-matching processor architecture or complete filesystem. Summary
+matching processor architecture or complete filesystem.
+
+## Summary
+
+
 
 While reverse engineering programs from a black-box perspective adds a
 

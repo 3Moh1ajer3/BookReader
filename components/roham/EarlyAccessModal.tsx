@@ -1,7 +1,7 @@
 "use client";
 
 import React, { useState } from "react";
-import { ShieldCheck, X, CheckCircle2, ArrowLeft, Lock } from "lucide-react";
+import { X, CheckCircle2, ArrowLeft, Lock } from "lucide-react";
 import { submitPortalLead } from "@/lib/authSync";
 
 interface EarlyAccessModalProps {
@@ -13,36 +13,24 @@ export const EarlyAccessModal: React.FC<EarlyAccessModalProps> = ({ isOpen, onCl
   const [name, setName] = useState("");
   const [email, setEmail] = useState("");
   const [organization, setOrganization] = useState("");
-  const [os, setOs] = useState("windows");
+  const [saving, setSaving] = useState(false);
+  const [error, setError] = useState("");
   const [submitted, setSubmitted] = useState(false);
   const [reservationCode, setReservationCode] = useState("");
 
   if (!isOpen) return null;
 
-  const handleSubmit = (e: React.FormEvent) => {
+  const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
-    if (!name.trim() || !email.trim()) return;
-
-    const code = `ROHAM-BETA-${Math.floor(1000 + Math.random() * 9000)}-${os.toUpperCase().slice(0, 3)}`;
-    setReservationCode(code);
-    setSubmitted(true);
-
+    if (!name.trim() || !email.trim() || saving) return;
+    setSaving(true); setError("");
+    const code = `ROHAM-${crypto.randomUUID().slice(0, 8).toUpperCase()}`;
     try {
-      const waitlist = JSON.parse(localStorage.getItem("roham_beta_waitlist") || "[]");
-      waitlist.push({ name, email, organization, os, code, date: new Date().toISOString() });
-      localStorage.setItem("roham_beta_waitlist", JSON.stringify(waitlist));
-    } catch {}
-
-    submitPortalLead({
-      type: "early_access",
-      name,
-      contact: email,
-      email,
-      organization,
-      subject: `بتای آنتی‌استیلر (${os})`,
-      details: `سیستم‌عامل انتخابی: ${os}`,
-      trackingCode: code,
-    }).catch(() => {});
+      const result = await submitPortalLead({ type: "early_access", name: name.trim(), contact: email.trim(), email: email.trim(), organization: organization.trim(), subject: `اطلاع از عرضه آنتی‌استیلر (Windows)`, details: `سیستم‌عامل محصول: Windows`, trackingCode: code });
+      if (!result.ok) throw new Error(result.error || "ثبت درخواست انجام نشد. دوباره تلاش کنید.");
+      setReservationCode(code); setSubmitted(true);
+    } catch (failure) { setError(failure instanceof Error ? failure.message : "ارتباط با سرور برقرار نشد."); }
+    finally { setSaving(false); }
   };
 
   const handleReset = () => {
@@ -69,8 +57,8 @@ export const EarlyAccessModal: React.FC<EarlyAccessModalProps> = ({ isOpen, onCl
               <Lock className="w-4 h-4" />
             </div>
             <div>
-              <h3 className="font-bold text-slate-900 dark:text-white text-base">پیش‌ثبت‌نام بتای خصوصی آنتی‌استیلر رهام</h3>
-              <p className="text-[11px] text-slate-500 dark:text-slate-400">Early Access & Private Beta Program</p>
+              <h3 className="font-bold text-slate-900 dark:text-white text-base">از عرضه آنتی‌استیلر باخبر شوید</h3>
+              <p className="text-[11px] text-slate-500 dark:text-slate-400">Roham Anti-Stealer · Coming Soon</p>
             </div>
           </div>
           <button
@@ -88,11 +76,11 @@ export const EarlyAccessModal: React.FC<EarlyAccessModalProps> = ({ isOpen, onCl
             </div>
             <h4 className="text-lg font-bold text-slate-900 dark:text-white">درخواست شما با موفقیت ثبت شد</h4>
             <p className="text-xs sm:text-sm text-slate-600 dark:text-slate-300 max-w-sm mx-auto leading-relaxed">
-              مشخصات شما در اولویت صف دسترسی نسخه آزمایشگاهی قرار گرفت. لینک فعال‌سازی پیش از انتشار عمومی به ایمیل ثبت‌شده ارسال خواهد شد.
+              علاقه‌مندی شما ثبت شد. برای اطلاع‌رسانی درباره عرضه محصول از این راه تماس استفاده می‌کنیم.
             </p>
 
             <div className="p-3.5 rounded-xl bg-slate-50 dark:bg-slate-950 border border-slate-200 dark:border-slate-800 font-mono text-xs">
-              <span className="text-slate-500 block mb-1 font-sans">کد پیگیری رزرواسیون شما:</span>
+              <span className="text-slate-500 block mb-1 font-sans">کد پیگیری درخواست:</span>
               <span className="text-emerald-700 dark:text-emerald-400 font-bold text-sm tracking-widest">{reservationCode}</span>
             </div>
 
@@ -106,7 +94,7 @@ export const EarlyAccessModal: React.FC<EarlyAccessModalProps> = ({ isOpen, onCl
         ) : (
           <form onSubmit={handleSubmit} className="space-y-4">
             <p className="text-xs text-slate-600 dark:text-slate-300 leading-relaxed">
-              آنتی‌استیلر رهام برای جلوگیری از به سرقت رفتن سشن‌ها، کوکی‌های مرورگر و رمزهای عبور توسط بدافزارهای استیلر طراحی شده است. لطفاً فرم زیر را تکمیل کنید:
+              محصول فقط برای ویندوز است، در حال توسعه است و هنوز عرضه نشده. برای دریافت خبر آماده‌شدن آن، راه تماس‌تان را ثبت کنید.
             </p>
 
             <div className="space-y-1 text-right">
@@ -145,36 +133,16 @@ export const EarlyAccessModal: React.FC<EarlyAccessModalProps> = ({ isOpen, onCl
               />
             </div>
 
-            <div className="space-y-1 text-right">
-              <label className="text-xs font-medium text-slate-700 dark:text-slate-300">سیستم‌عامل هدف شما</label>
-              <div className="grid grid-cols-3 gap-2">
-                {[
-                  { id: "windows", label: "Windows 10/11" },
-                  { id: "linux", label: "Linux (Deb/Arch)" },
-                  { id: "macos", label: "macOS (Apple)" },
-                ].map((item) => (
-                  <button
-                    key={item.id}
-                    type="button"
-                    onClick={() => setOs(item.id)}
-                    className={`py-2 px-2 text-center text-xs rounded-xl border transition-all cursor-pointer ${
-                      os === item.id
-                        ? "bg-emerald-50 dark:bg-emerald-950/60 border-emerald-500 text-emerald-800 dark:text-emerald-300 font-bold"
-                        : "bg-slate-50 dark:bg-slate-950/60 border-slate-200 dark:border-slate-800 text-slate-600 dark:text-slate-400 hover:border-slate-300 dark:hover:border-slate-700"
-                    }`}
-                  >
-                    {item.label}
-                  </button>
-                ))}
-              </div>
-            </div>
+            <p className="text-xs text-slate-600 dark:text-slate-300">سیستم‌عامل محصول: <strong dir="ltr">Windows</strong></p>
 
+            {error && <p role="alert" className="text-xs text-rose-600 dark:text-rose-400">{error}</p>}
             <div className="pt-2">
               <button
                 type="submit"
+                disabled={saving}
                 className="w-full py-3 text-xs font-semibold text-white bg-emerald-600 hover:bg-emerald-500 rounded-xl transition-all shadow-md flex items-center justify-center gap-2 cursor-pointer"
               >
-                <span>ثبت نام در فهرست دسترسی زودهنگام</span>
+                <span>{saving ? "در حال ثبت…" : "خبر عرضه را به من اطلاع دهید"}</span>
                 <ArrowLeft className="w-4 h-4" />
               </button>
               <span className="block text-[11px] text-slate-500 text-center mt-2">

@@ -12,7 +12,13 @@ Now that you’ve built the capability to conduct effective vulnerability resear
 
 Today, vulnerability research tools and techniques continue to develop and spread in the community through blog posts, conference talks, and private sharings. The market for zero days has grown greatly, with both legitimate and illicit actors paying top dollar for novel exploits. Meanwhile, defenders hunt zero days that are being exploited in the wild to shorten their expiry date for threat actors. Some, like Google Project Zero, aim to discover zero days in popular software first so that they can be patched before threat actors find them.
 
-It’s important to get your research into the right hands, whether as an individual or within an organization. This concluding chapter will cover zero-day vulnerabilities. We’ll also look at different ways to incorporate vulnerability research into a cybersecurity program, such as by integrating automated tools into the software development life cycle or conducting product security assessments. Coordinated Vulnerability Disclosure Disclosure is the first step to getting a vulnerability patched, so it’s important to get this right and ensure the communication is handled correctly. This section covers the process of coordinated vulnerability disclosure (CVD), from writing a report to requesting a CVE.
+It’s important to get your research into the right hands, whether as an individual or within an organization. This concluding chapter will cover zero-day vulnerabilities. We’ll also look at different ways to incorporate vulnerability research into a cybersecurity program, such as by integrating automated tools into the software development life cycle or conducting product security assessments.
+
+## Coordinated Vulnerability Disclosure
+
+
+
+Disclosure is the first step to getting a vulnerability patched, so it’s important to get this right and ensure the communication is handled correctly. This section covers the process of coordinated vulnerability disclosure (CVD), from writing a report to requesting a CVE.
 
 While the very first bug bounty program was launched back in 1995 by Netscape for its Netscape Navigator browser, reporting vulnerabilities largely remained a dangerous affair for researchers up until the 2000s—and it can still be dangerous in some jurisdictions today. Vulnerability research remains poorly understood and is often viewed with suspicion, even when the results are disclosed directly to vendors. Sometimes, this has even led to criminal proceedings against researchers.
 
@@ -52,7 +58,13 @@ In most of these cases, accepting financial payment or another form of reward ch
 
 > National frameworks of rules and agreements designed to ensure: •Researchers contact the right parties to disclose the vulnerability; •Vendors can develop a fix or a patch in a timely manner; •Researchers get recognition from their work and are protected from prosecution.
 
-Go in with your eyes open. The Electronic Frontier Foundation (EFF) publishes a vulnerability reporting FAQ that provides succinct information about the legal risks involved and tips for reporting vulnerabilities safely. Hunting Bug Bounties One subset of responsible disclosure is bug bounty programs by companies and organizations that financially reward researchers for finding and reporting vulnerabilities in their products or systems. Part of the reason for doing so is to tilt the economic balance away from selling vulnerabilities to zeroday brokers on the black market. By providing a means for researchers to be legally and fairly compensated for their research, companies can ensure that they get first notice of vulnerabilities in their products.
+Go in with your eyes open. The Electronic Frontier Foundation (EFF) publishes a vulnerability reporting FAQ that provides succinct information about the legal risks involved and tips for reporting vulnerabilities safely.
+
+### Hunting Bug Bounties
+
+
+
+One subset of responsible disclosure is bug bounty programs by companies and organizations that financially reward researchers for finding and reporting vulnerabilities in their products or systems. Part of the reason for doing so is to tilt the economic balance away from selling vulnerabilities to zeroday brokers on the black market. By providing a means for researchers to be legally and fairly compensated for their research, companies can ensure that they get first notice of vulnerabilities in their products.
 
 Vendor-agnostic bug bounty programs also exist, like Trend Micro’s Zero Day Initiative (ZDI). Rather than sending a report directly to the affected company, you can first send it to ZDI, which evaluates the vulnerability and manages disclosure to the company. In addition, ZDI provides cash rewards for discovered vulnerabilities. When considering this kind of program, you should carefully inspect the terms, including where and how your reports can be used by the third party. If the middleman discloses or sells the vulnerability to anyone other than the affected vendor, you’ll run into serious ethical and legal challenges.
 
@@ -66,9 +78,21 @@ While this advice may sound obvious, many bug bounty hunters run into trouble be
 
 > We require that Bounty Submissions remain confidential and cannot be disclosed to third parties or as part of paper reviews or conference submissions. You can make available high-level descriptions of your research and non-reversible demonstrations after the Vulnerability is fixed. . . . VIOLATIONS OF THIS SECTION COULD REQUIRE YOU TO RETURN ANY BOUNTIES PAID FOR THAT VULNERABILITY AND DISQUALIFY YOU FROM PARTICIPATING IN THE PROGRAM IN THE FUTURE.
 
-If you want to preserve the rights to discuss your vulnerability discovery publicly, it’s often best to simply report it to the responsible company or organization directly via the coordinated vulnerability disclosure process. Unless the bug bounty program’s terms and conditions state explicitly that it allows public disclosure, it’s safest to assume that it’s not allowed. Writing Vulnerability Reports One way to speed up the disclosure process is by writing a clear and useful vulnerability report. Developers or vendors may not be used to receiving vulnerability reports, or may even be overwhelmed by too many low-quality reports. It’s important that your report is easy to read and understand so that the reader immediately grasps the severity and nature of the vulnerability.
+If you want to preserve the rights to discuss your vulnerability discovery publicly, it’s often best to simply report it to the responsible company or organization directly via the coordinated vulnerability disclosure process. Unless the bug bounty program’s terms and conditions state explicitly that it allows public disclosure, it’s safest to assume that it’s not allowed.
 
-Here, we’ll go through the key sections of a vulnerability report—the summary, reproduction steps, root cause, and recommendations—based on one I sent to the Apache OpenOffice security team for CVE-2021-33035, a code execution vulnerability in Apache OpenOffice Calc. Summary The summary includes one or two sentences that summarize the vulnerability, likely causes, and its impact. Specify the affected version(s) of the target and provide your contact information:
+### Writing Vulnerability Reports
+
+
+
+One way to speed up the disclosure process is by writing a clear and useful vulnerability report. Developers or vendors may not be used to receiving vulnerability reports, or may even be overwhelmed by too many low-quality reports. It’s important that your report is easy to read and understand so that the reader immediately grasps the severity and nature of the vulnerability.
+
+Here, we’ll go through the key sections of a vulnerability report—the summary, reproduction steps, root cause, and recommendations—based on one I sent to the Apache OpenOffice security team for CVE-2021-33035, a code execution vulnerability in Apache OpenOffice Calc.
+
+## Summary
+
+
+
+The summary includes one or two sentences that summarize the vulnerability, likely causes, and its impact. Specify the affected version(s) of the target and provide your contact information:
 
 \`\`\`diff
 ---
@@ -93,7 +117,9 @@ I also include my contact details in the summary ❷ because not all vulnerabili
 
 Finally, provide a short summary of the vulnerability that includes the affected version and further elaboration ❸. This should take about two to three sentences at most and focus on the “bottom line up front” information: what happened, why it happened, and why it’s important.
 
-### Reproduction Steps
+## Reproduction Steps
+
+
 
 Next, provide detailed steps to reproduce the vulnerability. Include a proofof-concept script or file if necessary. You may want to provide screenshots or screen recordings if the instructions are especially complicated. Here’s what I wrote:
 
@@ -134,7 +160,9 @@ Your PoC should ideally be written in a readable script like Python with comment
 
 While I provided a fully developed proof-of-concept exploit that leveraged the buffer overflow to reach arbitrary code execution, this is not always necessary. Some developers will accept a demonstration of the buffer overflow without needing to develop it into a full exploit, since it’s a bug that needs to be fixed regardless. It’s helpful to understand what the recipient of the report will accept as proof of exploitability so that you don’t waste extra time building an exploit or having to debate a bug’s exploitability later on.
 
-### Root Cause
+## Root Cause
+
+
 
 After confirming the vulnerability, a developer’s next focus is on patching it. Your explanation of the vulnerability can help here. Elaborate on the likely root cause of the issue, if you can. For example, identify the key lines of code in an open source project that caused the vulnerability. Here’s what I wrote:
 
@@ -186,7 +214,13 @@ trusted when writing to a fixed buffer size.
 
 Recommendations should be written in language and a context that the developer will understand; for instance, using examples of a vulnerable code pattern that they can refer to instead of talking about memory corruption primitives and mitigation bypasses.
 
-Hopefully, this example has provided a useful starting point for writing your own reports. You can find many other examples of vulnerability reports on bug bounty websites such as HackerOne’s Hacktivity page (https:// hackerone.com/hacktivity/overview?queryString=disclosed) or open source projects like the Chromium bug tracker (https://issues.chromium.org/issues?q=type: Vulnerability%20status:Fixed). Disclosing Vulnerabilities In the days before responsible disclosure and bug bounties, finding the appropriate person to disclose a vulnerability to could feel like a lost cause. In some cases, researchers wound up talking to a manager or legal representative instead of an actual technical person who could handle the report appropriately. Many researchers resorted to full disclosure out of frustration with a broken disclosure process.
+Hopefully, this example has provided a useful starting point for writing your own reports. You can find many other examples of vulnerability reports on bug bounty websites such as HackerOne’s Hacktivity page (https:// hackerone.com/hacktivity/overview?queryString=disclosed) or open source projects like the Chromium bug tracker (https://issues.chromium.org/issues?q=type: Vulnerability%20status:Fixed).
+
+## Disclosing Vulnerabilities
+
+
+
+In the days before responsible disclosure and bug bounties, finding the appropriate person to disclose a vulnerability to could feel like a lost cause. In some cases, researchers wound up talking to a manager or legal representative instead of an actual technical person who could handle the report appropriately. Many researchers resorted to full disclosure out of frustration with a broken disclosure process.
 
 Fortunately, it’s a lot easier to find the right person to disclose a vulnerability to today. RFC 9116, entitled “A File Format to Aid in Security Vulnerability Disclosure,” defined a machine-parsable format (security.txt) that organizations could use to inform researchers about their vulnerability disclosure contacts and policies. This is usually located at /.well-known/security.txt on the organization’s website if they have adopted this standard. For example, Google’s disclosure policies can be found at https://www.google.com/.well -known/security.txt:
 
@@ -207,7 +241,13 @@ If the project or organization doesn’t publicly list a contact, there may be o
 
 Once you’ve submitted your disclosure, don’t be surprised if you don’t get a reply right away. While some vulnerability disclosure platforms and security programs provide timelines for triaging and responding to reports, this isn’t guaranteed. Some open source projects may be run by a single overworked maintainer who has a day job or many other pressing concerns. If a delay isn’t specified and you haven’t heard anything after a few weeks, send a polite follow-up message. Working with a reputable middleman like ZDI may also help smooth the process, as they’ll handle this part for you.
 
-Never forget that there’s another human at the other side of the disclosure process, who has to read and understand your report to actually patch the vulnerability. At the end of the day, if you’re interested in getting it fixed, you should be just as conscientious about the disclosure process as you are about the discovery process. It may help to get a second set of eyes on the report before you send it to make sure that someone who doesn’t have the same amount of context as you can still understand the vulnerability you’re reporting. At the very least, they should be able to reproduce the vulnerability and recognize how it impacts security. Assigning a CVE As discussed in Chapter 0, Common Vulnerabilities and Exposures identifiers are assigned by CVE Numbering Authorities to publicly disclosed vulnerabilities. In the course of your disclosure process, you may wish to request a CVE for your vulnerability (or assign one).
+Never forget that there’s another human at the other side of the disclosure process, who has to read and understand your report to actually patch the vulnerability. At the end of the day, if you’re interested in getting it fixed, you should be just as conscientious about the disclosure process as you are about the discovery process. It may help to get a second set of eyes on the report before you send it to make sure that someone who doesn’t have the same amount of context as you can still understand the vulnerability you’re reporting. At the very least, they should be able to reproduce the vulnerability and recognize how it impacts security.
+
+## Assigning a CVE
+
+
+
+As discussed in Chapter 0, Common Vulnerabilities and Exposures identifiers are assigned by CVE Numbering Authorities to publicly disclosed vulnerabilities. In the course of your disclosure process, you may wish to request a CVE for your vulnerability (or assign one).
 
 This has several benefits. First, your vulnerability will be published in a globally recognized registry that will allow organizations to quickly idenreceive credit for your research. Finally, it creates greater accountability for vendors whose products contain the vulnerability.
 
@@ -249,11 +289,23 @@ Another interesting alternative for larger vulnerability research teams is to ap
 
 Remember, while a CVE is one way to publicly disclose a vulnerability, a vulnerability doesn’t need a CVE to be a vulnerability. The inverse is also true, and many frivolous or disputed CVEs have been published that drew negative attention to the researchers that requested them (we saw a few examples in Chapter 0). In addition, dubious CVEs can lead to negative effects in the open source ecosystem. Fedor Indutny, the developer of the popular node-ip Node.js package, archived the repository after being inundated with requests to patch a CVE with an exaggerated security impact. Worse still, the CVE had been publicly released before he had time to fix or discuss the actual severity of the vulnerability.
 
-Uphold the spirit and rules of the CVE Program by following proper disclosure procedures and requesting CVEs appropriately. The program is a means to an end of improving the security of software and organizations globally. Don’t chase CVEs as an end in themselves, as this actually makes maintaining and securing real vulnerabilities more difficult for the whole developer community. Securing Organizations with Vulnerability Research While vulnerability research is well known for being used by advanced persistent threat (APT) organizations to develop offensive capabilities, it can also be used for other purposes. For example, Google Project Zero, a top vulnerability research team, aims to “make the discovery and exploitation of security vulnerabilities more difficult” by discovering vulnerabilities before threat actors do and motivating vendors to improve their product security.
+Uphold the spirit and rules of the CVE Program by following proper disclosure procedures and requesting CVEs appropriately. The program is a means to an end of improving the security of software and organizations globally. Don’t chase CVEs as an end in themselves, as this actually makes maintaining and securing real vulnerabilities more difficult for the whole developer community.
+
+## Securing Organizations with Vulnerability Research
+
+
+
+While vulnerability research is well known for being used by advanced persistent threat (APT) organizations to develop offensive capabilities, it can also be used for other purposes. For example, Google Project Zero, a top vulnerability research team, aims to “make the discovery and exploitation of security vulnerabilities more difficult” by discovering vulnerabilities before threat actors do and motivating vendors to improve their product security.
 
 Of course, most organizations aren’t able to achieve the same level of impact as Project Zero, nor are they likely to have such altruistic goals. For example, some companies run vulnerability research programs to draw attention to their technical prowess or to market their services or products. Large-scale vulnerability research is a time-consuming and expensive endeavor. Unless you’re selling the vulnerabilities or the research is being integrated into your product or indirectly contributing to the bottom line, it can be difficult to justify to management the benefits of running a vulnerability research program.
 
-However, it’s often still possible to incorporate vulnerability research into an organization on some level to improve its overall security posture. I’ll describe two models for achieving this: by making it part of the software development life cycle or by introducing product security assessments. In the Software Development Life Cycle No organization is immune to supply chain risk caused by potential weaknesses in third-party code and libraries. For example, your own products may rely on open source libraries that could contain serious vulnerabilities or, worse, backdoors created by a compromised maintainer.
+However, it’s often still possible to incorporate vulnerability research into an organization on some level to improve its overall security posture. I’ll describe two models for achieving this: by making it part of the software development life cycle or by introducing product security assessments.
+
+### In the Software Development Life Cycle
+
+
+
+No organization is immune to supply chain risk caused by potential weaknesses in third-party code and libraries. For example, your own products may rely on open source libraries that could contain serious vulnerabilities or, worse, backdoors created by a compromised maintainer.
 
 By performing vulnerability research on these parts of your supply chain, you can gain a better understanding of the risks they pose and potentially uncover vulnerabilities that can be proactively addressed, instead of waiting for others to discover and exploit them. Even a simple code review of a wellused open source library can yield important information about the quality of the code that’s being used throughout your products.
 
@@ -261,7 +313,13 @@ In my research, I have found that although the core products of organizations wi
 
 One good example of this is Netatalk, an open source implementation of the Apple Filing Protocol (AFP) network file sharing protocol. AFP is a relatively legacy protocol and, as a result, the Netatalk project is infrequently updated and maintained. However, for backward compatibility, until recently some modern network attached storage (NAS) devices still used outdated variants of Netatalk to support AFP. While their first-party code was relatively secure, their Netatalk implementations were not, which led to some egregious memory corruption vulnerabilities in hardened NAS devices such as the Western Digital PR4100 and the Synology DiskStation Manager firmware. In response, vendors have simply disabled or removed Netatalk entirely.
 
-As part of the software development life cycle, it may be useful to redirect some testing resources to vulnerability research on critical third-party libraries and code. The same can be applied to other parts of the organization’s supply chain. Through Product Security Assessments Software and hardware purchased from vendors is another important contributor to an organization’s overall supply chain risk. If these products will perform critical functions, such as your organization’s virtual private network (VPN), it’s important to be assured of their security. In the worstcase scenario, you may even encounter hidden backdoors or undocumented functionality that increases the risk to your organization.
+As part of the software development life cycle, it may be useful to redirect some testing resources to vulnerability research on critical third-party libraries and code. The same can be applied to other parts of the organization’s supply chain.
+
+### Through Product Security Assessments
+
+
+
+Software and hardware purchased from vendors is another important contributor to an organization’s overall supply chain risk. If these products will perform critical functions, such as your organization’s virtual private network (VPN), it’s important to be assured of their security. In the worstcase scenario, you may even encounter hidden backdoors or undocumented functionality that increases the risk to your organization.
 
 As part of your organization’s product evaluation process, you can ask the security team to perform a security assessment. To ensure that the exercise is productive, scope the assessment to key test cases relevant to the product’s functionality. For example, you may want to test whether a VPN properly encrypts network traffic or can be bypassed by an end user. This helps to align the assessment to the goals of the product evaluation process rather than making it a free-for-all vulnerability hunt (although the security team would undoubtedly enjoy that).
 
@@ -269,7 +327,13 @@ The goal is to go beyond the typical security assurances and certifications prov
 
 One important subset of products to consider is cybersecurity products like endpoint detection and response (EDR) or antivirus software. It’s even more critical to assess the security claims of these products because that’s the core functionality they are providing. Yet they are not immune to vulnerabilities themselves. For example, when Tavis Ormandy from Google Project Zero reviewed Synamtec Endpoint Protection’s file parsing implementation, he discovered multiple critical vulnerabilities, some caused by outdated open source libraries that hadn’t been updated for years despite them having publicly documented vulnerabilities (https://googleprojectzero .blogspot.com/2016/06/how-to-compromise-enterprise-endpoint.html). Often, product security assessments produce not only vulnerability discoveries or failed test cases but also important insights into a vendor’s software development practices and security posture, which can be helpful for tool selection.
 
-Of course, a full vulnerability research project for product evaluation purposes may be overkill. You may want to scope the assessment to certain test cases and rely on automated binary analysis and fuzzing techniques like the ones you learned in Chapters 6 and 7 to efficiently test for obvious vulnerabilities. Easy discovery of low-hanging fruit in the target indicates that it may not be properly secured and warrants a closer evaluation of the risk it poses to your organization. Summary In this chapter, you explored the “day two” process of coordinated vulnerability disclosure, from writing a good vulnerability report to requesting a CVE. You also considered two models for operationalizing vulnerability research to improve security within an organization.
+Of course, a full vulnerability research project for product evaluation purposes may be overkill. You may want to scope the assessment to certain test cases and rely on automated binary analysis and fuzzing techniques like the ones you learned in Chapters 6 and 7 to efficiently test for obvious vulnerabilities. Easy discovery of low-hanging fruit in the target indicates that it may not be properly secured and warrants a closer evaluation of the risk it poses to your organization.
+
+## Summary
+
+
+
+In this chapter, you explored the “day two” process of coordinated vulnerability disclosure, from writing a good vulnerability report to requesting a CVE. You also considered two models for operationalizing vulnerability research to improve security within an organization.
 
 Ultimately, vulnerability research is a capability, not a fixed set of techniques or methodology, and expertise must be built up over time. In the introduction to this book, I promised to teach you not just how to use these techniques, but why. The code review chapters in Part I explained how to use source and sink analysis to filter for exploitable paths in the source code, since fully enumerating every possible path is neither efficient nor feasible for complex targets. Starting from manual code review, you eventually learned to codify vulnerable patterns into automated variant analysis to scale your research across multiple targets.
 

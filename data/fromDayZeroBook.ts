@@ -14,6 +14,9 @@ import { CHAPTER_10 } from "./book/chapter10";
 import { RESOURCES_CHAPTER } from "./book/resources";
 
 export const FROM_DAY_ZERO_BOOK: Book = {
+  workId: "from-day-zero-to-zero-day",
+  editionLabel: "English",
+  podcastBookId: "from-day-zero-to-zero-day",
   id: "from-day-zero-to-zero-day",
   title: "From Day Zero to Zero Day: A Hands-On Guide to Vulnerability Research",
   author: "Eugene Lim (\"Spaceraccoon\")",

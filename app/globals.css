@@ -178,3 +178,9 @@ html.theme-oled,
   background-color: rgba(216, 180, 254, 0.45);
   border-bottom: 2px solid #a855f7;
 }
+
+::highlight(reader-yellow) { background: #fde04788; color: inherit; }
+::highlight(reader-green) { background: #4ade8088; color: inherit; }
+::highlight(reader-blue) { background: #60a5fa88; color: inherit; }
+::highlight(reader-pink) { background: #f472b688; color: inherit; }
+::highlight(reader-purple) { background: #c084fc88; color: inherit; }

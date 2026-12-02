@@ -1,12 +1,11 @@
 import Home from "../page";
+import { SAMPLE_BOOKS } from "@/data/sampleBooks";
 
 export function generateStaticParams() {
   return [
+    ...SAMPLE_BOOKS.map(book => ({ section: book.id })),
     { section: "reader" },
     { section: "library" },
-    { section: "from-day-zero-to-zero-day" },
-    { section: "from-day-zero-to-zero-day-fa" },
-    { section: "from-day-zero-to-zero-day-fa-gemini" },
     { section: "book" },
     { section: "admin" },
     { section: "anti-stealer" },

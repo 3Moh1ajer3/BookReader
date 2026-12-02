@@ -13,7 +13,13 @@ The code review and reverse engineering strategies we’ve looked at so far have
 
 Since your goal is to find vulnerabilities quickly and efficiently, a “move fast, break things” approach can sometimes cut through the Gordian Knot of complexity by pure brute force. In the lockpicking world, some locks can be beaten not with careful pin-by-pin alignment but by violently and rapidly raking the pins with minimal finesse. We can take a similar approach here, fuzzing programs before investing too heavily in more advanced techniques.
 
-In this chapter, you’ll learn how to quickly fuzz targets by applying classic fuzzing tools like boofuzz and radamsa on the Message Queuing Telemetry Transport (MQTT) protocol and open source projects NanoMQ and libxls. You’ll also bootstrap file format fuzzing using existing binary templates and the FormatFuzzer tool. Along the way, you’ll use AddressSanitizer to detect and analyze memory corruption vulnerabilities. Why Fuzzing Works Fuzzing is the process of generating large amounts of different inputs for a program and then testing it with those inputs. The inputs could trigger unexpected behavior or crash the program, which could indicate the presence of a vulnerability. In some ways, it’s the chaotic antithesis to the careful methodology of taint analysis.
+In this chapter, you’ll learn how to quickly fuzz targets by applying classic fuzzing tools like boofuzz and radamsa on the Message Queuing Telemetry Transport (MQTT) protocol and open source projects NanoMQ and libxls. You’ll also bootstrap file format fuzzing using existing binary templates and the FormatFuzzer tool. Along the way, you’ll use AddressSanitizer to detect and analyze memory corruption vulnerabilities.
+
+## Why Fuzzing Works
+
+
+
+Fuzzing is the process of generating large amounts of different inputs for a program and then testing it with those inputs. The inputs could trigger unexpected behavior or crash the program, which could indicate the presence of a vulnerability. In some ways, it’s the chaotic antithesis to the careful methodology of taint analysis.
 
 While taint analysis is a comprehensive vulnerability discovery strategy, its weaknesses are what fuzzing excels at. For example, taint analysis is heavily contingent on your ability to correctly identify vulnerable sinks. But not every vulnerability arises from straightforward buffer overflows with memcpy. In memory corruption, particularly heap corruption, exploitable scenarios may occur only after a specific sequence of events.
 
@@ -21,7 +27,19 @@ Furthermore, in complex programs there are likely to be numerous sinks that coul
 
 Instead of laboriously tracing individual paths from sinks to sources and vice versa, could you automate this exploration? Recall the hedge maze metaphor from “Sink-to-Source Analysis” on page 20. Rather than manually tracing backward from the center in the hopes of finding an exit, what if you simply used a computer to brute-force all possible paths in the blink of an eye?
 
-Tasks that may be impracticable for a human can be simple for computers, especially when you can use multiple computers to parallelize the job. Furthermore, computers don’t get tired or careless. If you structure the input parameters properly, you can be relatively certain that the fuzzer will cover all possible permutations. All you need to do is sit back and wait for vulnerabilities to trigger. This is the wonderful promise of fuzzing. Fuzzing Criteria and Approaches Given the wide scope of fuzzing, academics and practitioners have developed a large variety of fuzzers and fuzzing approaches. They can be categorized into several broad, overlapping groups based on criteria such as the extent to which they rely on available information about the target, the approach they take to generating inputs, the types of inputs they are optimized for, and the way they use feedback. Depending on your goals, some of these criteria may be more relevant than others (also bear in mind that this list of subtypes is non-exhaustive and doesn’t fully capture all the nuances of various fuzzing approaches). Target Information Fuzzers can make use of various information about or related to the target program, such as the expected format, code coverage, and implementation (via source code). This information helps guide the fuzzer in crafting new inputs so that it’s not simply flipping random bits and increases the chances of triggering new and unexpected behavior. Fuzzers can be grouped into three categories based on the degree to which they rely on such information:
+Tasks that may be impracticable for a human can be simple for computers, especially when you can use multiple computers to parallelize the job. Furthermore, computers don’t get tired or careless. If you structure the input parameters properly, you can be relatively certain that the fuzzer will cover all possible permutations. All you need to do is sit back and wait for vulnerabilities to trigger. This is the wonderful promise of fuzzing.
+
+## Fuzzing Criteria and Approaches
+
+
+
+Given the wide scope of fuzzing, academics and practitioners have developed a large variety of fuzzers and fuzzing approaches. They can be categorized into several broad, overlapping groups based on criteria such as the extent to which they rely on available information about the target, the approach they take to generating inputs, the types of inputs they are optimized for, and the way they use feedback. Depending on your goals, some of these criteria may be more relevant than others (also bear in mind that this list of subtypes is non-exhaustive and doesn’t fully capture all the nuances of various fuzzing approaches).
+
+### Target Information
+
+
+
+Fuzzers can make use of various information about or related to the target program, such as the expected format, code coverage, and implementation (via source code). This information helps guide the fuzzer in crafting new inputs so that it’s not simply flipping random bits and increases the chances of triggering new and unexpected behavior. Fuzzers can be grouped into three categories based on the degree to which they rely on such information:
 
 Black-box Generates inputs for a program without a significant understanding of its implementation or internal structure
 
@@ -31,7 +49,11 @@ code coverage through dynamic binary instrumentation
 
 White-box Generates inputs for a program with a full understanding of its implementation or internal structure (in other words, the
 
-source code) Generation Approach Fuzzers can generate inputs for their test cases using existing input seeds or from scratch. Seeds are the initial corpus (large body) of inputs that you give a fuzzer to mutate and generate new inputs from. As such, they can have a significant impact on the outcomes of a fuzzing session. For example, if you were to feed a fuzzer a PDF document as a seed input but then use its generated inputs on an image viewer program, you would be unlikely to make good progress no matter how long you let it run. Some fuzzers skip seeds altogether and instead generate inputs according to a given template. These two types of fuzzers can be summarized as:
+source code)
+
+### Generation Approach
+
+Fuzzers can generate inputs for their test cases using existing input seeds or from scratch. Seeds are the initial corpus (large body) of inputs that you give a fuzzer to mutate and generate new inputs from. As such, they can have a significant impact on the outcomes of a fuzzing session. For example, if you were to feed a fuzzer a PDF document as a seed input but then use its generated inputs on an image viewer program, you would be unlikely to make good progress no matter how long you let it run. Some fuzzers skip seeds altogether and instead generate inputs according to a given template. These two types of fuzzers can be summarized as:
 
 Mutation-based Generates inputs by mutating an initial corpus of
 
@@ -41,7 +63,13 @@ Generation-based Generates inputs based on a predefined input format specificati
 
 is grammar-based fuzzers that define the syntax of valid inputs, such as
 
-valid symbols and sequences. Input Type Since fuzzing is a broad approach that can be applied to all sorts of input types, fuzzers can be optimized for certain targets. Examples include:
+valid symbols and sequences.
+
+### Input Type
+
+
+
+Since fuzzing is a broad approach that can be applied to all sorts of input types, fuzzers can be optimized for certain targets. Examples include:
 
 File fuzzers Target file formats, including binary file formats such as
 
@@ -49,7 +77,13 @@ JPEG and text-based file formats like XML.
 
 Protocol fuzzers Target network protocols, including multistep protocols such as FTP.
 
-API fuzzers Target web APIs by modifying the API request. Feedback Loop Fuzzers can use data from previous test cases to tweak mutations of the next ones based on an exploration strategy. This strategy determines which previous test cases a fuzzer chooses to mutate. For example, if a fuzzer chooses to maximize code coverage of a program, it may focus on mutating a previous test case that triggered new branches or instructions during execution, unlike other test cases. There’s some overlap here with the target information used by fuzzers, since such data is available only in grayor white-box fuzzing. As such, fuzzers can typically be sorted into two types:
+API fuzzers Target web APIs by modifying the API request.
+
+### Feedback Loop
+
+
+
+Fuzzers can use data from previous test cases to tweak mutations of the next ones based on an exploration strategy. This strategy determines which previous test cases a fuzzer chooses to mutate. For example, if a fuzzer chooses to maximize code coverage of a program, it may focus on mutating a previous test case that triggered new branches or instructions during execution, unlike other test cases. There’s some overlap here with the target information used by fuzzers, since such data is available only in grayor white-box fuzzing. As such, fuzzers can typically be sorted into two types:
 
 “Dumb” Uses simple feedback like crashes or hangs to identify successful test cases, but doesn’t use this information to prioritize these
 
@@ -69,19 +103,37 @@ As mentioned earlier, the various types of fuzzers are not mutually exclusive an
 
 Fuzzing frameworks allow researchers to build different fuzzing workflows based on the target. These frameworks not only generate inputs but also can monitor execution, record crashes, and triage those crashes. This allows you to scale fuzzing across different programs and input types.
 
-This book is about multiple domains of vulnerability research, not just fuzzing, so those interested in diving deeper may want to consult additional resources, such as the aptly named The Fuzzing Book by Andreas Zeller, Rahul Gopinath, Marcel Böhme, Gordon Fraser, and Christian Holler, available online at https://www.fuzzingbook.org. Another useful introduction for beginners is the “Fuzzing Like a Caveman” series by h0mbre, which focuses on programming key fuzzing concepts like mutations, crash monitoring, and coverage guidance from the ground up. The blog posts, starting from https:// h0mbre.github.io/Fuzzing-Like-A-Caveman/, detail h0mbre’s journey of building a fuzzer from scratch and gradually ramp up in complexity as they add more optimizations and improvements. As such, they provide a practical and in-depth study of advanced fuzzing concepts. Black-Box Fuzzing with boofuzz As a fuzzing mentor of mine once said: “Some fuzzing is better than no fuzzing at all.” When researching a specific format or protocol, it’s usually better to start with quick and dirty “dumb” or black-box fuzzing that can be quickly applied to a broad range of targets.
+This book is about multiple domains of vulnerability research, not just fuzzing, so those interested in diving deeper may want to consult additional resources, such as the aptly named The Fuzzing Book by Andreas Zeller, Rahul Gopinath, Marcel Böhme, Gordon Fraser, and Christian Holler, available online at https://www.fuzzingbook.org. Another useful introduction for beginners is the “Fuzzing Like a Caveman” series by h0mbre, which focuses on programming key fuzzing concepts like mutations, crash monitoring, and coverage guidance from the ground up. The blog posts, starting from https:// h0mbre.github.io/Fuzzing-Like-A-Caveman/, detail h0mbre’s journey of building a fuzzer from scratch and gradually ramp up in complexity as they add more optimizations and improvements. As such, they provide a practical and in-depth study of advanced fuzzing concepts.
+
+## Black-Box Fuzzing with boofuzz
+
+
+
+As a fuzzing mentor of mine once said: “Some fuzzing is better than no fuzzing at all.” When researching a specific format or protocol, it’s usually better to start with quick and dirty “dumb” or black-box fuzzing that can be quickly applied to a broad range of targets.
 
 For example, when I first began working on the dBase database file format, I used Peach Fuzzer (which is now open sourced as GitLab Protocol Fuzzer Community Edition) to quickly fuzz various DBF parsers. This helped me identify low-hanging fruit and common mistakes in DBF format parsing by smaller and less well-maintained programs.
 
 Simple fuzzing can also guide more intensive “smart” fuzzing later by identifying important parts of the program to focus on. Many vulnerability research teams follow some variation of this workflow, like Claroty’s Team82, who described it in their research methodology blog post at https://claroty.com/ team82/research/opc-ua-deep-dive-series-part-5-inside-team82-s-research-methodology. In short, moving fast and breaking things optimizes your use of time and resources. Don’t worry too much about building a perfect fuzzing setup when you first start fuzzing. That can come later, when you get more data about potential bottlenecks in your fuzzing sessions.
 
-As such, it should come as no surprise that this strategy calls for simple fuzzers with a simple setup process. The examples in this chapter will demonstrate the surprising effectiveness of relatively older and less sophisticated fuzzers by discovering vulnerabilities in even a well-fuzzed project like libxls. While many open source software projects utilize modern fuzzers in their testing, these fuzzers may focus too narrowly on specific parts of the code or not run long enough, therefore missing low-hanging fruit that simple fuzzers can easily pick. Let’s start by constructing a protocol fuzzing template for boofuzz and testing it out on a simple target. Introduction to boofuzz Boofuzz is part of the “Monsters, Inc.” line of fuzzers that began with Sulley, an open source Python-based networking protocol fuzzing framework named after the tall, blue, fuzzy (get it?) character from the movie. While Sulley has long since fallen out of maintenance, boofuzz has taken its place. Researchers have also created several forks, such as Fuzzowski and OPCUA Network Fuzzer, that target industrial control system network protocols.
+As such, it should come as no surprise that this strategy calls for simple fuzzers with a simple setup process. The examples in this chapter will demonstrate the surprising effectiveness of relatively older and less sophisticated fuzzers by discovering vulnerabilities in even a well-fuzzed project like libxls. While many open source software projects utilize modern fuzzers in their testing, these fuzzers may focus too narrowly on specific parts of the code or not run long enough, therefore missing low-hanging fruit that simple fuzzers can easily pick. Let’s start by constructing a protocol fuzzing template for boofuzz and testing it out on a simple target.
+
+### Introduction to boofuzz
+
+
+
+Boofuzz is part of the “Monsters, Inc.” line of fuzzers that began with Sulley, an open source Python-based networking protocol fuzzing framework named after the tall, blue, fuzzy (get it?) character from the movie. While Sulley has long since fallen out of maintenance, boofuzz has taken its place. Researchers have also created several forks, such as Fuzzowski and OPCUA Network Fuzzer, that target industrial control system network protocols.
 
 Boofuzz isn’t particularly sophisticated in comparison to modern fuzzers, but it provides a simple scripting API that’s easy to learn and customize. This is especially useful when targeting network protocols with multiple branching paths and required sequences like handshakes.
 
 Boofuzz is a generation-based fuzzer, meaning that it requires you to define the specification of the protocol to fuzz. While this takes some preparation, it isn’t necessarily more onerous than using a mutation-based fuzzer like radamsa. This is because mutation-based fuzzers still require an initial corpus of valid inputs, like packet capture files, to analyze and mutate.
 
-Generally speaking, it’s better to use generation-based fuzzers for simple and well-documented formats and protocols, while mutation-based fuzzers are more suitable for complex or proprietary ones. For this example, you’ll use boofuzz to fuzz the MQTT protocol, a lightweight publish/subscribe– style communication protocol commonly used in IoT devices. Exploring the MQTT Protocol To write a specification for a generation-based fuzzer, you need to understand the key data structures and message types used by the protocol. Your first port of call should always be the RFC or equivalent documentation.
+Generally speaking, it’s better to use generation-based fuzzers for simple and well-documented formats and protocols, while mutation-based fuzzers are more suitable for complex or proprietary ones. For this example, you’ll use boofuzz to fuzz the MQTT protocol, a lightweight publish/subscribe– style communication protocol commonly used in IoT devices.
+
+### Exploring the MQTT Protocol
+
+
+
+To write a specification for a generation-based fuzzer, you need to understand the key data structures and message types used by the protocol. Your first port of call should always be the RFC or equivalent documentation.
 
 MQTT is an official standard that’s documented at https://mqtt.org/mqtt -specification/. As described in the MQTT Control Packet section at https:// docs.oasis-open.org/mqtt/mqtt/v5.0/os/mqtt-v5.0-os.html#_MQTT_Control_Packet, an MQTT TCP packet consists of the following components:
 
@@ -115,7 +167,13 @@ In general, you should try to follow sequence-based requirements like the first 
 
 > After a Network Connection is established by a Client to a Server, the first packet sent from the Client to the Server MUST be a
 
-MQTT includes many control packet types, so trying to understand and account for all the packet type–specific requirements can be overwhelming. Instead, you should focus on one or two packet types and the minimum sequences required for them. For this exercise, you’ll focus on the PUBLISH packet type, which can be sent after a CONNECT packet. Fuzzing the MQTT Protocol After reading up on the protocol, you can now represent the various data structures and message types in a template or seed corpus for a fuzzer to generate new inputs. In the case of boofuzz, you’ll be writing a Python script that uses boofuzz APIs to define the protocol.
+MQTT includes many control packet types, so trying to understand and account for all the packet type–specific requirements can be overwhelming. Instead, you should focus on one or two packet types and the minimum sequences required for them. For this exercise, you’ll focus on the PUBLISH packet type, which can be sent after a CONNECT packet.
+
+### Fuzzing the MQTT Protocol
+
+
+
+After reading up on the protocol, you can now represent the various data structures and message types in a template or seed corpus for a fuzzer to generate new inputs. In the case of boofuzz, you’ll be writing a Python script that uses boofuzz APIs to define the protocol.
 
 Take note of the following key classes and concepts in boofuzz:
 
@@ -221,12 +279,17 @@ You should begin seeing packets appear in the Wireshark capture, including MQTT 
 
 ![Figure 7-1](/images/fig-7-1.png)
 
-
 *Figure 7-1: The dissected MQTT CONNECT packet*
 
 The only deviation should be the Client ID field, which you allowed to be fuzzed by boofuzz. Instead of the default value Client1, the packet contains a string of special characters. After confirming that the CONNECT packet was well formed, you can revert the fuzzable argument.
 
-Building the request for the CONNECT packet highlights some of the tricks you can use to represent protocol specifications with boofuzz primitives. It’s especially important to take note of distinctions like endianness, expected number of bytes, and special data types. For example, in the MQTT specification, a UTF-8 encoded string like ClientID must be prefixed with a 2-byte integer–length field. Fuzzing the MQTT PUBLISH Packet Next, you must build the PUBLISH packet. Listing 7-2 shows a working request specification for this packet.
+Building the request for the CONNECT packet highlights some of the tricks you can use to represent protocol specifications with boofuzz primitives. It’s especially important to take note of distinctions like endianness, expected number of bytes, and special data types. For example, in the MQTT specification, a UTF-8 encoded string like ClientID must be prefixed with a 2-byte integer–length field.
+
+### Fuzzing the MQTT PUBLISH Packet
+
+
+
+Next, you must build the PUBLISH packet. Listing 7-2 shows a working request specification for this packet.
 
 \`\`\`text
 --snip--
@@ -279,10 +342,15 @@ Add this snippet to fuzz_mqtt.py. Note that the modified script also specifies t
 
 ![Figure 7-2](/images/fig-7-2.png)
 
-
 *Figure 7-2: The dissected MQTT PUBLISH packet*
 
-With that, you can begin fuzzing the PUBLISH packet. One challenge is deciding which fields to fuzz. If you had infinite time and compute power, there would be nothing stopping you from fuzzing all of them. However, if you want to optimize your fuzzing, a good rule of thumb is to fuzz type– length–value fields. For example, RemainingLength, TopicNameLength, the TopicName block’s string primitive, and PropertiesLength are good candidates for fuzzing. Set their fuzzable arguments to True and change ApplicationMessage ’s to False. Fuzzing NanoMQ It’s time to put your fuzzing script to the test against a small target. NanoMQ is an open source MQTT broker with a simple implementation. Download the source code for the 0.17.5 release from https://github.com/emqx/nanomq/ archive/refs/tags/0.17.5.zip. Additionally, download the 0.17.2 release of the required dependency NanoNNG from https://github.com/nanomq/NanoNNG/ archive/refs/tags/0.17.2.zip (make sure to use these two release versions). Unzip both files, then place the NanoNNG files into the nng directory in nanomq-0.15.0 before building NanoMQ:
+With that, you can begin fuzzing the PUBLISH packet. One challenge is deciding which fields to fuzz. If you had infinite time and compute power, there would be nothing stopping you from fuzzing all of them. However, if you want to optimize your fuzzing, a good rule of thumb is to fuzz type– length–value fields. For example, RemainingLength, TopicNameLength, the TopicName block’s string primitive, and PropertiesLength are good candidates for fuzzing. Set their fuzzable arguments to True and change ApplicationMessage ’s to False.
+
+### Fuzzing NanoMQ
+
+
+
+It’s time to put your fuzzing script to the test against a small target. NanoMQ is an open source MQTT broker with a simple implementation. Download the source code for the 0.17.5 release from https://github.com/emqx/nanomq/ archive/refs/tags/0.17.5.zip. Additionally, download the 0.17.2 release of the required dependency NanoNNG from https://github.com/nanomq/NanoNNG/ archive/refs/tags/0.17.2.zip (make sure to use these two release versions). Unzip both files, then place the NanoNNG files into the nng directory in nanomq-0.15.0 before building NanoMQ:
 
 \`\`\`bash
 $ mv NanoNNG-0.17.2/* nanomq-0.17.5/nng
@@ -458,7 +526,13 @@ code: 256. Reason - Exit with code - 1
 [2023-08-19 15:23:19,972] Info: Giving the process 3 seconds to settle in
 \`\`\`
 
-This time, the crash occurred due to TopicNameLength. Experiment with your fuzzing script by modifying primitives and arguments to encounter different kinds of crashes. For example, if you set the QoS flag in the fixed header, the MQTT specification states that you must also include a 2-byte integer packet identifier in the PUBLISH packet variable header. This will change the coverage of your fuzzing and test other parts of the program. Zero-Setup Mutation-Based Fuzzing with Radamsa Sometimes, you don’t want to deal with the hassle of reading a specification or reverse engineering a binary to define the protocol or format to fuzz. A mutation-based black-box fuzzer like radamsa shines in these cases. Radamsa is a general mutation-based fuzzer that has been around for a long time. Despite its age, it’s still popular due to its ease of use and self-described “extremely black-box” approach.
+This time, the crash occurred due to TopicNameLength. Experiment with your fuzzing script by modifying primitives and arguments to encounter different kinds of crashes. For example, if you set the QoS flag in the fixed header, the MQTT specification states that you must also include a 2-byte integer packet identifier in the PUBLISH packet variable header. This will change the coverage of your fuzzing and test other parts of the program.
+
+## Zero-Setup Mutation-Based Fuzzing with Radamsa
+
+
+
+Sometimes, you don’t want to deal with the hassle of reading a specification or reverse engineering a binary to define the protocol or format to fuzz. A mutation-based black-box fuzzer like radamsa shines in these cases. Radamsa is a general mutation-based fuzzer that has been around for a long time. Despite its age, it’s still popular due to its ease of use and self-described “extremely black-box” approach.
 
 To try it out, start by building and installing radamsa:
 
@@ -502,7 +576,13 @@ done
 
 *Listing 7-3: A bash script for the fuzzing gzip with radamsa*
 
-You can quickly adapt this for any target as long as it accepts a simple command line argument specifying the fuzzed input and eventually exits. Of course, such cases are rare with more complex software, but you’ll learn how to target those later. Fuzzing libxls One common use case for mutation-based fuzzing is file parsing libraries and programs, since being able to handle malformed inputs is critical to the safe functioning of such software. You can practice using radamsa on the libxls C library, which provides APIs to parse XLS files. Even though it claims to be heavily fuzz-tested using libFuzzer (more on that later), the 1.6.2 version still contains memory corruption vulnerabilities.
+You can quickly adapt this for any target as long as it accepts a simple command line argument specifying the fuzzed input and eventually exits. Of course, such cases are rare with more complex software, but you’ll learn how to target those later.
+
+### Fuzzing libxls
+
+
+
+One common use case for mutation-based fuzzing is file parsing libraries and programs, since being able to handle malformed inputs is critical to the safe functioning of such software. You can practice using radamsa on the libxls C library, which provides APIs to parse XLS files. Even though it claims to be heavily fuzz-tested using libFuzzer (more on that later), the 1.6.2 version still contains memory corruption vulnerabilities.
 
 Download and extract this release before building it:
 
@@ -564,7 +644,13 @@ longer increases the probability of discovering more vulnerabilities.
 
 and APIs would be untested by previous fuzzing sessions.
 
-Let’s examine the second and third points in more detail. To understand them, we need to step into the shoes of developers and how they use fuzzing in the software development life cycle. Analyzing Fuzz Coverage with OSS-Fuzz The libxls project uses OSS-Fuzz, a free fuzzing service for open source projects from Google. To use the service, developers must create and submit a fuzz target. You can find the OSS-Fuzz GitHub workflow for libxls at https://github.com/libxls/libxls/blob/master/.github/workflows/fuzz.yml.
+Let’s examine the second and third points in more detail. To understand them, we need to step into the shoes of developers and how they use fuzzing in the software development life cycle.
+
+### Analyzing Fuzz Coverage with OSS-Fuzz
+
+
+
+The libxls project uses OSS-Fuzz, a free fuzzing service for open source projects from Google. To use the service, developers must create and submit a fuzz target. You can find the OSS-Fuzz GitHub workflow for libxls at https://github.com/libxls/libxls/blob/master/.github/workflows/fuzz.yml.
 
 By default, OSS-Fuzz uses the libFuzzer, AFL++, Honggfuzz, and Centipede fuzzing engines. Using this service allows developers to quickly add fuzzing to their testing toolbox with less implementation overhead, as it means they don’t need to maintain their own fuzzing setups and can rely on Google’s infrastructure to do the work. However, it can sometimes lead to incomplete or broken fuzzing setups, for reasons we’ll explore shortly.
 
@@ -593,7 +679,13 @@ While OSS-Fuzz can help discover a lot of low-hanging fruit in projects that pre
 
 Another limitation is the fuzzing time. For example, libxls integrates with OSS-Fuzz via CIFuzz, a GitHub action that runs on each pull request. The fuzzing runs for 10 minutes by default, and although it can go up to 6 hours (the maximum time for a job in GitHub Actions), most projects, including libxls, stick to the default.
 
-All of these factors may have contributed to gaps in the fuzzing coverage in libxls. As this example has shown, even if a project has been fuzzed extensively, using a different fuzzer or simply fuzzing for longer can yield new vulnerabilities. New fuzzing strategies are always being developed that you can apply to well-fuzzed targets. Even an old fuzzer like radamsa can continue to discover vulnerabilities in targets that have gone through modern coverage-guided fuzzers. Bootstrapped Fuzzing In the previous two sections, you approached “dumb” fuzzing from two ends of the spectrum: manually coding a format specification to generate test cases and mutating a seed input with minimal manual intervention. Both approaches have their advantages and disadvantages, but it may be possible to get the best of both worlds by bootstrapping generative fuzzers with existing format templates.
+All of these factors may have contributed to gaps in the fuzzing coverage in libxls. As this example has shown, even if a project has been fuzzed extensively, using a different fuzzer or simply fuzzing for longer can yield new vulnerabilities. New fuzzing strategies are always being developed that you can apply to well-fuzzed targets. Even an old fuzzer like radamsa can continue to discover vulnerabilities in targets that have gone through modern coverage-guided fuzzers.
+
+## Bootstrapped Fuzzing
+
+
+
+In the previous two sections, you approached “dumb” fuzzing from two ends of the spectrum: manually coding a format specification to generate test cases and mutating a seed input with minimal manual intervention. Both approaches have their advantages and disadvantages, but it may be possible to get the best of both worlds by bootstrapping generative fuzzers with existing format templates.
 
 Generation-based fuzzing requires you to strictly define a specification that may arbitrarily limit your range of test cases. For example, if a fuzzer focuses on string-related mutations, it may miss out on bit flips or other interesting mutations that could actually trigger vulnerabilities.
 
@@ -811,7 +903,13 @@ free(): invalid next size (fast)
 ./fuzz-utdbf.sh: line 9: 325999 Aborted
 \`\`\`
 
-Once again, with minimal setup and a bare-bones fuzzing workflow, you quickly generated crashing test cases. By bootstrapping with available templates, you can perform generation-based fuzzing without laboriously re-creating a specification. This process is ideal for fuzzing across a broad number of targets, since you don’t need to build a custom workflow each time and can stick to a specific format or protocol. Summary This chapter focused on a “move fast, break things” strategy that’s suitable for the early stages of a research project. It can quickly catch some lowhanging fruit and highlight key hot spots for further source code review or reverse engineering. This can save you some time manually enumerating potential sinks or stepping through various functions yourself.
+Once again, with minimal setup and a bare-bones fuzzing workflow, you quickly generated crashing test cases. By bootstrapping with available templates, you can perform generation-based fuzzing without laboriously re-creating a specification. This process is ideal for fuzzing across a broad number of targets, since you don’t need to build a custom workflow each time and can stick to a specific format or protocol.
+
+## Summary
+
+
+
+This chapter focused on a “move fast, break things” strategy that’s suitable for the early stages of a research project. It can quickly catch some lowhanging fruit and highlight key hot spots for further source code review or reverse engineering. This can save you some time manually enumerating potential sinks or stepping through various functions yourself.
 
 Additionally, you saw how effective “dumb” fuzzing can still be in this day and age. It shines in particular when fuzzing network protocols on targets without source code, since it may be challenging to re-create a specific packet in a fixed sequence and match the actual operating environment of the target.
 

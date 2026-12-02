@@ -24,7 +24,11 @@ are open source projects, you’ll approach these examples from a black-box
 
 perspective before comparing your findings with the actual source code.
 
-Along the way, you’ll evaluate the exploitability of the identified source-tosink paths to qualify them as actual vulnerabilities. Static Analysis
+Along the way, you’ll evaluate the exploitability of the identified source-tosink paths to qualify them as actual vulnerabilities.
+
+## Static Analysis
+
+
 
 Static analysis refers to analyzing software without executing it, and it’s usually the starting point in reverse engineering. A common joke among reverse engineers is that 90 percent of the work involves mashing the X key
 
@@ -145,7 +149,11 @@ and business logic. This is due to the limited space and computing power of
 
 routers and other hardware devices. A quick search reveals that this binary
 
-indeed exists at usr/sbin/httpd. Dumping Strings
+indeed exists at usr/sbin/httpd.
+
+### Dumping Strings
+
+
 
 Even before using a disassembler, you should check the printable strings
 
@@ -191,7 +199,11 @@ HTTP responses ❷. Second, it uses format strings in shell commands ❸, sugges
 
 With a simple search, you were able to identify multiple areas for further
 
-investigation. Next, we’ll move on to the disassembler. Disassembling and Decompiling with Ghidra
+investigation. Next, we’ll move on to the disassembler.
+
+### Disassembling and Decompiling with Ghidra
+
+
 
 You got some experience using the Ghidra CodeBrowser in Chapter 4. Now,
 
@@ -353,7 +365,7 @@ popen, you should keep an eye out for these. Common HTTP-related strings
 
 include:
 
-### HTTP verbs such as GET, POST, PUT, PATCH, DELETE, and HEAD
+HTTP verbs such as GET, POST, PUT, PATCH, DELETE, and HEAD
 
 Request parameters that match HTML form fields or JavaScript code in
 
@@ -602,7 +614,11 @@ even in complex programs like router firmware. By combining static analysis
 
 of the frontend and backend, it’s possible to put together the puzzle pieces
 
-to perform sink-to-source tracing without source code. Dynamic Analysis
+to perform sink-to-source tracing without source code.
+
+## Dynamic Analysis
+
+
 
 So far, you’ve relied only on static analysis. This approach is relatively manageable for small binaries, but it becomes less practical when you’re dealing
 
@@ -657,7 +673,11 @@ This extracts a squashfs-root folder in your current working directory that
 
 contains all the necessary dependencies and the target magick binary. With
 
-the preparation complete, it’s time to perform dynamic analysis. Tracing Library and System Calls
+the preparation complete, it’s time to perform dynamic analysis.
+
+### Tracing Library and System Calls
+
+
 
 Almost any program needs to call imported library functions. By analyzing
 
@@ -805,7 +825,11 @@ Linux manual “behaves as if it used fork(2) to create a child process that exe
 execl("/bin/sh", "sh", "-c", command, (char *) NULL);.”
 \`\`\`
 
-Analyzing Library Function Calls in ImageMagick
+
+
+### Analyzing Library Function Calls in ImageMagick
+
+
 
 You can apply this tactic of tracing library calls to ImageMagick. In dynamic
 
@@ -1000,7 +1024,11 @@ While you can undoubtedly find a lot of low-hanging fruit merely by
 
 observing library function and system calls for canary values passed to a program via various input sources, ltrace is fairly limited since it simply intercepts and outputs library and system calls. To hook and modify specific calls
 
-on the fly, you need to turn to another tool. Instrumenting Functions with Frida
+on the fly, you need to turn to another tool.
+
+### Instrumenting Functions with Frida
+
+
 
 Frida is a dynamic code instrumentation toolkit that allows users to inject
 
@@ -1235,7 +1263,11 @@ a far more powerful scripting engine. Invest some time in reading Frida’s
 
 documentation at https://frida.re/docs and explore how you can apply Frida’s
 
-capabilities to a dynamic analysis workflow. Monitoring Higher-Level Events
+capabilities to a dynamic analysis workflow.
+
+### Monitoring Higher-Level Events
+
+
 
 Sometimes, tracing function or system calls may be too granular and it may
 
@@ -1311,7 +1343,11 @@ if it’s encrypted, although certain tools allow you to decrypt HTTPS traffic b
 
 browser’s trust store. Some application-specific logs may also be encrypted
 
-or stored in a proprietary format that requires additional analysis. Evaluating Exploitability
+or stored in a proprietary format that requires additional analysis.
+
+## Evaluating Exploitability
+
+
 
 After identifying potential sources and sinks in a program, you need to confirm whether a viable, or exploitable, source-to-sink path exists. As you learned
 
@@ -1337,7 +1373,11 @@ at any given moment, like the flapping of wings or a rustling of leaves. In
 
 the same vein, there are some signals you can attend to in order to identify
 
-where the data from the source ends up in a program. Analyzing Errors
+where the data from the source ends up in a program.
+
+### Analyzing Errors
+
+
 
 Remember how ImageMagick output the error message sh: 1: ffmpeg: not
 
@@ -1359,7 +1399,7 @@ strings in the error message. For example, we know that the ffmpeg command was l
 
 1: indicator in sh: 1: ffmpeg: not found.
 
-### In the case of the popen call in the libMagickCore-7.Q16HDRI.so.10.0.1 library, in the Ghidra CodeBrowser you can find the following pseudocode to
+In the case of the popen call in the libMagickCore-7.Q16HDRI.so.10.0.1 library, in the Ghidra CodeBrowser you can find the following pseudocode to
 
 throw an exception if the shell command fails:
 
@@ -1386,7 +1426,11 @@ in place, and where. It’s important to analyze these locations during static
 
 analysis to verify the completeness of the validation and to identify any potential bypasses. Additionally, you should verify whether the validation checks
 
-are properly applied in other relevant locations. Using Canary Strings
+are properly applied in other relevant locations.
+
+### Using Canary Strings
+
+
 
 As you saw in the ImageMagick example, canary strings can help you identify where potentially attacker-controlled inputs flow into potential sinks.
 
@@ -1445,7 +1489,11 @@ Matching the fixed strings in log messages to the logging function calls
 
 in the binaries links up your static and dynamic analysis and focuses your
 
-efforts on where the program is actually using attacker-controlled input. Examining Inter-Process Communication Artifacts
+efforts on where the program is actually using attacker-controlled input.
+
+### Examining Inter-Process Communication Artifacts
+
+
 
 The side effects produced by a program can create IPC artifacts such as files,
 
@@ -1475,7 +1523,11 @@ situations, event logs like those produced by Procmon can be helpful for
 
 identifying failed file accesses due to a nonexistent path caused by a value
 
-that could potentially be controlled by an attacker. Summary
+that could potentially be controlled by an attacker.
+
+## Summary
+
+
 
 In this chapter, you applied various static and dynamic analysis tools to Fresh-
 

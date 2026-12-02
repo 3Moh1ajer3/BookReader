@@ -10,7 +10,7 @@ require_once __DIR__ . '/config.php';
 header('Content-Type: application/json; charset=utf-8');
 header('Access-Control-Allow-Origin: *');
 header('Access-Control-Allow-Methods: GET, POST, PUT, DELETE, OPTIONS');
-header('Access-Control-Allow-Headers: Content-Type, Authorization');
+header('Access-Control-Allow-Headers: Content-Type, Authorization, X-API-KEY, Idempotency-Key');
 
 if (($_SERVER['REQUEST_METHOD'] ?? '') === 'OPTIONS') {
     http_response_code(200);
@@ -481,6 +481,7 @@ function roham_init_sql_tables(PDO $pdo, string $driver): void {
                 ['id' => 'cat-social-eng', 'name' => 'مهندسی اجتماعی و فیشینگ', 'slug' => 'social-engineering', 'description' => 'تکنیک‌های ClickFix، صفحات جعلی، فیشینگ پیشرفته و سرقت اطلاعات با دستکاری کاربر', 'target_type' => 'all'],
                 ['id' => 'cat-vulnerabilities', 'name' => 'تحلیل آسیب‌پذیری و اکسپلویت', 'slug' => 'vulnerabilities-exploits', 'description' => 'تحلیل فنی زیرودی‌های فعال (0-Day)، آسیب‌پذیری‌های RCE و بایپس‌های امنیتی', 'target_type' => 'all'],
                 ['id' => 'cat-writeups', 'name' => 'گزارش‌های فنی و رایت‌آپ', 'slug' => 'writeups-research', 'description' => 'تحقیقات عمیق باینری، کالبدشکافی ساختار فایل‌ها، دیس‌اسمبل و گزارش‌های آزمایشگاهی', 'target_type' => 'all'],
+                ['id' => 'cat-magazine', 'name' => 'مجله', 'slug' => 'magazine', 'description' => 'مقاله‌ها، پرونده‌ها و یادداشت‌های تحریریهٔ مجلهٔ رهام', 'target_type' => 'blog'],
                 ['id' => 'cat-malware', 'name' => 'بدافزارها و استیلرها', 'slug' => 'malware-infostealers', 'description' => 'رهگیری استیلرهای مدرن (Lumma، RedLine، StealC)، باج‌افزارها و تکنیک‌های بدافزاری', 'target_type' => 'all'],
                 ['id' => 'cat-cloud', 'name' => 'امنیت ابری و زیرساخت', 'slug' => 'cloud-infrastructure', 'description' => 'امن‌سازی کانتینرها، کوبرنتیز، سرویس‌های ابری و زیرساخت‌های سازمانی', 'target_type' => 'all'],
                 ['id' => 'cat-alerts', 'name' => 'اخبار و هشدارهای فوری', 'slug' => 'security-alerts', 'description' => 'هشدارهای لحظه‌ای، افشای داده‌ها، حوادث امنیتی جاری و توصیه‌های پدافندی فوری', 'target_type' => 'all'],
@@ -501,6 +502,18 @@ function roham_init_sql_tables(PDO $pdo, string $driver): void {
                 ]);
             }
         }
+        // Idempotently add newly introduced defaults to installations whose category table is already populated.
+        $insertMode = $driver === 'mysql' ? 'INSERT IGNORE' : 'INSERT OR IGNORE';
+        $magazineStmt = $pdo->prepare($insertMode . " INTO roham_categories (id, name, slug, description, target_type, updated_at)
+            VALUES (:id, :name, :slug, :description, :target_type, :updated_at)");
+        $magazineStmt->execute([
+            ':id' => 'cat-magazine',
+            ':name' => 'مجله',
+            ':slug' => 'magazine',
+            ':description' => 'مقاله‌ها، پرونده‌ها و یادداشت‌های تحریریهٔ مجلهٔ رهام',
+            ':target_type' => 'blog',
+            ':updated_at' => gmdate('c'),
+        ]);
     } catch (Throwable $e) {
         error_log('Roham categories init error: ' . $e->getMessage());
     }

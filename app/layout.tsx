@@ -4,20 +4,21 @@ import './globals.css';
 export const viewport: Viewport = {
   themeColor: '#f8fafc',
   colorScheme: 'light dark',
+  viewportFit: 'cover',
 };
 
 export const metadata: Metadata = {
-  title: 'گروه امنیتی رهام | Roham Security - آنتی‌استیلر هوشمند و مرکز پژوهش سایبری',
-  description: 'رهام (Roham.org / RohamSec)؛ ارائه‌دهنده آنتی‌استیلر نسل جدید، خدمات مشاوره و هاردنینگ سازمانی، آموزش‌های تخصصی Zero-Day و کتابخانه تعاملی پژوهش‌های امنیتی.',
+  title: 'رهام | آزمایشگاه امنیت و دفاع سایبری',
+  description: 'آزمایشگاه امنیت و دفاع سایبری رهام؛ پژوهش، توسعهٔ محصول، آموزش و همکاری سازمانی. آنتی‌استیلر ویندوزی برای مقابله با سرقت دسترسی‌ها و اطلاعات سیستم در حال توسعه است.',
   openGraph: {
-    title: 'گروه امنیتی رهام | Roham Security',
-    description: 'سپر نسل نوین دفاع سایبری؛ خنثی‌سازی سرقت هویت و بدافزارهای استیلر، هاردنینگ و کتابخانه تخصصی آسیب‌پذیری',
+    title: 'رهام | Roham Cyber Defense Lab',
+    description: 'آنتی‌استیلر ویندوزی در حال توسعه، مشاوره و آموزش سازمانی، کتابخانه و رسانه امنیت سایبری.',
     type: 'website',
   },
   twitter: {
     card: 'summary_large_image',
-    title: 'گروه امنیتی رهام | Roham Security',
-    description: 'سپر نسل نوین دفاع سایبری؛ خنثی‌سازی سرقت هویت و بدافزارهای استیلر، هاردنینگ و کتابخانه تخصصی آسیب‌پذیری',
+    title: 'رهام | Roham Cyber Defense Lab',
+    description: 'آنتی‌استیلر ویندوزی در حال توسعه، مشاوره و آموزش سازمانی، کتابخانه و رسانه امنیت سایبری.',
   },
 };
 

@@ -23,6 +23,7 @@ if ($action === 'dashboard') {
     $settings = $db['settings'] ?? [];
     // Mask Gemini API key preview if set
     $hasGeminiKey = !empty($settings['geminiApiKey']) || !empty(getenv('GEMINI_API_KEY'));
+    unset($settings['geminiApiKey']);
 
     // بررسی وجود فایل‌های پادکست روی هاست
     $podcastFilesStatus = [];
@@ -181,7 +182,6 @@ if ($action === 'update_settings') {
         'allowRegistration',
         'defaultTheme',
         'defaultFontSize',
-        'geminiApiKey',
         'podcastOverrides',
     ];
     foreach ($allowedKeys as $k) {
@@ -193,6 +193,7 @@ if ($action === 'update_settings') {
     $db['settings'] = $current;
     roham_save_db($db);
 
+    unset($current['geminiApiKey']);
     roham_respond([
         'ok' => true,
         'settings' => $current,

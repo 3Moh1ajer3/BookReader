@@ -14,6 +14,9 @@ import { CHAPTER_10_FA } from "./book_fa_gemini/chapter10";
 import { RESOURCES_CHAPTER_FA } from "./book_fa_gemini/resources";
 
 export const FROM_DAY_ZERO_BOOK_FA_GEMINI: Book = {
+  workId: "from-day-zero-to-zero-day",
+  editionLabel: "ترجمه فارسی Gemini",
+  podcastBookId: "from-day-zero-to-zero-day",
   id: "from-day-zero-to-zero-day-fa-gemini",
   title: "از روز صفر تا صفر روز — ترجمه استاد Gemini",
   author: "یوجین لیم (Eugene Lim / Spaceraccoon)",

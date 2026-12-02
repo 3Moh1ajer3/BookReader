@@ -536,13 +536,13 @@ export const AuthAccountModal: React.FC<AuthAccountModalProps> = ({
                     <div className="p-3.5 rounded-2xl bg-slate-50 dark:bg-slate-950/90 border border-slate-200 dark:border-slate-800 flex items-center justify-between gap-3">
                       <div className="space-y-1 min-w-0">
                         <span className="text-[10px] font-semibold text-emerald-700 dark:text-emerald-400 block">
-                          آخرین موقعیت مطالعه ثبت‌شده در حساب شما:
+                          آخرین فصل مطالعه‌شده در حساب شما:
                         </span>
                         <div className="text-xs font-bold text-slate-900 dark:text-white truncate">
                           {matchedChapter.title}
                         </div>
                         <div className="text-[11px] text-slate-500 dark:text-slate-400 truncate">
-                          {matchedBook.title} ({toPersianDigits(Math.round(latestProgress.scrollProgress))}% فصل)
+                          {matchedBook.title}
                         </div>
                       </div>
                       {onJumpToChapter && (

@@ -4,7 +4,11 @@ import React, { useState } from "react";
 import { SavedWord } from "@/types/reader";
 import { X, Bookmark, Volume2, Trash2, Search, FileDown, Copy, Check } from "lucide-react";
 
+import { matchesSearch } from "@/lib/readerText";
+
 interface VocabularyDrawerProps {
+  onUpdateWord?: (word: SavedWord) => void;
+  onNavigateToWord?: (word: SavedWord) => void;
   isOpen: boolean;
   onClose: () => void;
   savedWords: SavedWord[];
@@ -16,7 +20,11 @@ export const VocabularyDrawer: React.FC<VocabularyDrawerProps> = ({
   onClose,
   savedWords,
   onDeleteWord,
+  onUpdateWord,
+  onNavigateToWord,
 }) => {
+  const [editing, setEditing] = useState<SavedWord | null>(null);
+  const [bookFilter, setBookFilter] = useState("all");
   const [searchQuery, setSearchQuery] = useState("");
   const [copiedId, setCopiedId] = useState<string | null>(null);
 
@@ -41,31 +49,18 @@ export const VocabularyDrawer: React.FC<VocabularyDrawerProps> = ({
   };
 
   const handleExportCsv = () => {
-    const rows = [
-      ["Word", "Translation", "Explanation", "Book", "SavedAt"],
-      ...savedWords.map((w) => [
-        `"${w.word.replace(/"/g, '""')}"`,
-        `"${w.translation.replace(/"/g, '""')}"`,
-        `"${w.explanation.replace(/"/g, '""')}"`,
-        `"${w.bookTitle.replace(/"/g, '""')}"`,
-        w.savedAt,
-      ]),
-    ];
-    const csvContent = "data:text/csv;charset=utf-8,\uFEFF" + rows.map((e) => e.join(",")).join("\n");
-    const encodedUri = encodeURI(csvContent);
-    const link = document.createElement("a");
-    link.setAttribute("href", encodedUri);
-    link.setAttribute("download", "my_book_vocabulary.csv");
-    document.body.appendChild(link);
-    link.click();
-    document.body.removeChild(link);
+    const cell = (value: string) => `"${(/^[=+@-]/.test(value.trimStart()) ? "'" : "") + value.replace(/"/g, '""')}"`;
+    const rows = [["Word", "Translation", "Explanation", "Book", "Context", "SavedAt"],
+      ...filteredWords.map(w => [w.word, w.translation, w.explanation, w.bookTitle, w.contextSentence || "", w.savedAt])];
+    const blob = new Blob(["\uFEFF" + rows.map(row => row.map(cell).join(",")).join("\r\n")], { type: "text/csv;charset=utf-8" });
+    const url = URL.createObjectURL(blob), link = document.createElement("a");
+    link.href = url; link.download = "my_book_vocabulary.csv"; link.click();
+    setTimeout(() => URL.revokeObjectURL(url), 1000);
   };
 
-  const filteredWords = savedWords.filter(
-    (w) =>
-      w.word.toLowerCase().includes(searchQuery.toLowerCase()) ||
-      w.translation.includes(searchQuery)
-  );
+  const filteredWords = savedWords.filter(w => (bookFilter === "all" || w.bookTitle === bookFilter)
+    && matchesSearch(`${w.word} ${w.translation} ${w.explanation} ${w.contextSentence || ""} ${w.bookTitle}`, searchQuery))
+    .sort((a, b) => b.savedAt.localeCompare(a.savedAt));
 
   return (
     <div
@@ -122,6 +117,9 @@ export const VocabularyDrawer: React.FC<VocabularyDrawerProps> = ({
           </div>
         </div>
 
+        <div className="px-4 pb-2 text-xs"><select aria-label="فیلتر کتاب واژه‌نامه" value={bookFilter} onChange={e => setBookFilter(e.target.value)} className="bg-transparent max-w-full">
+          <option value="all">همه کتاب‌ها</option>{Array.from(new Set(savedWords.map(w => w.bookTitle))).map(title => <option key={title}>{title}</option>)}
+        </select><p className="text-slate-500 mt-1">{filteredWords.length} واژه · خروجی شامل نتایج فیلترشده است</p></div>
         {/* List */}
         <div className="flex-1 overflow-y-auto p-4 space-y-3">
           {filteredWords.length === 0 ? (
@@ -179,6 +177,14 @@ export const VocabularyDrawer: React.FC<VocabularyDrawerProps> = ({
                   </div>
                 </div>
 
+                {onUpdateWord && <button className="text-blue-600" onClick={() => setEditing({ ...w })}>ویرایش معنی و توضیح</button>}
+                {editing?.id === w.id && <form className="space-y-2" onSubmit={event => { event.preventDefault(); if (!editing.translation.trim()) return; onUpdateWord?.({ ...editing, translation: editing.translation.trim() }); setEditing(null); }}>
+                  <input aria-label="معنی واژه" required value={editing.translation} onChange={event => setEditing({ ...editing, translation: event.target.value })} className="w-full border rounded p-2 bg-transparent" />
+                  <textarea aria-label="توضیح واژه" value={editing.explanation} onChange={event => setEditing({ ...editing, explanation: event.target.value })} className="w-full border rounded p-2 bg-transparent" />
+                  <button type="submit" className="text-blue-600 p-2">ذخیره</button><button type="button" onClick={() => setEditing(null)}>انصراف</button>
+                </form>}
+                {w.contextSentence && <p dir="auto" className="text-slate-500 whitespace-pre-wrap">{w.contextSentence}</p>}
+                {onNavigateToWord && <button onClick={() => { onNavigateToWord(w); onClose(); }} className="text-blue-600">مشاهده در منبع</button>}
                 <div className="font-semibold text-slate-800 dark:text-slate-100 text-sm">
                   {w.translation}
                 </div>

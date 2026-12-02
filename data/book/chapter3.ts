@@ -22,7 +22,11 @@ repeated variants elsewhere in the code. You’ll use the CodeQL extension
 
 for Visual Studio Code (VS Code) to enhance your workflow. Finally, you’ll
 
-attempt multi-repository variant analysis across multiple projects. Abstract Syntax Trees
+attempt multi-repository variant analysis across multiple projects.
+
+## Abstract Syntax Trees
+
+
 
 To perform better than a simple regex match-and-replace operation, modern static code analysis tools need to understand certain aspects of the code,
 
@@ -199,7 +203,11 @@ millions of lines of code. Static code analysis tools are extremely useful in
 
 such cases, and understanding their strengths and weaknesses will enable
 
-you to use them more effectively to support your code analysis strategy. Static Code Analysis Tools
+you to use them more effectively to support your code analysis strategy.
+
+## Static Code Analysis Tools
+
+
 
 Not all source code analysis tools are created equal. Differences in abstractions and querying methods affect how effectively a tool can search for certain patterns in code. In this section, you’ll observe these differences in
 
@@ -250,7 +258,9 @@ QL’s object-oriented query language allows you to reuse components easily.
 
 The following example illustrates CodeQL’s strengths.
 
-### Multifile Taint Tracking Example
+## Multifile Taint Tracking Example
+
+
 
 Consider a Node.js web API server built on the Express framework that consists of two files, index.js and utils.js. This web API has a single /ping endpoint
 
@@ -314,9 +324,9 @@ As such, a simple global taint tracking rule for the previous vulnerable server
 
 can be written like this:
 
-### RemoteCommand /**
+RemoteCommand /**
 
-### Injection.ql * @id remote-command-injection
+Injection.ql * @id remote-command-injection
 
 \`\`\`sql
 * @name Remote Command Injection
@@ -475,7 +485,9 @@ On the other hand, there’s a lot of context switching as you toggle between
 
 analyzing the target code and writing the desired query.
 
-### VS Code Extension
+## VS Code Extension
+
+
 
 To minimize the friction of developing CodeQL queries, you can use the
 
@@ -656,7 +668,7 @@ usability and capabilities of Semgrep, which in turn affects the vulnerability
 
 research use cases that Semgrep works better for than CodeQL. N O T E To learn more about the fascinating origins of Semgrep, read the blog post
 
-### “Semgrep: A Static Analysis Journey” by Yoann Padioleau (author of Semgrep’s
+“Semgrep: A Static Analysis Journey” by Yoann Padioleau (author of Semgrep’s
 
 predecessor, sgrep) at https://semgrep.dev/blog/2021/semgrep-a-static
 
@@ -851,7 +863,11 @@ simple but rare pattern across hundreds or even thousands of codebases,
 
 such as when I was narrowing down potential browser extension vulnerabilities across a large database of extensions (https://spaceraccoon.dev/universal
 
--code-execution-browser-extensions/). Vulnerability research often involves careful allocation of time and labor to achieve results with a reasonable investment. Knowing which tool is best suited to which target is key. Variant Analysis
+-code-execution-browser-extensions/). Vulnerability research often involves careful allocation of time and labor to achieve results with a reasonable investment. Knowing which tool is best suited to which target is key.
+
+## Variant Analysis
+
+
 
 Vulnerability research has increased in difficulty over time, as developers
 
@@ -887,7 +903,11 @@ Exposures (CVE) record (see Chapter 0). By analyzing these sources of informatio
 
 new ones. In this section, we’ll cover how to perform variant analysis within
 
-a single codebase, or repository, as well as across multiple repositories. Single-Repository Variant Analysis
+a single codebase, or repository, as well as across multiple repositories.
+
+### Single-Repository Variant Analysis
+
+
 
 Vulnerabilities don’t often exist in isolation. If a developer made a mistake
 
@@ -961,7 +981,9 @@ pull requests 534 and 538. In turn, those pull requests patch earlier integer
 
 overflows in CVE-2021-46143 and CVE-2021-45960.
 
-### Root Cause Analysis
+## Root Cause Analysis
+
+
 
 To practice single-repository variant analysis, try to rediscover the variants
 
@@ -1231,7 +1253,9 @@ known vulnerability and analyze it than to discover a brand-new vulnerability. R
 
 rewards for the careful researcher.
 
-### Variant Pattern Matching
+## Variant Pattern Matching
+
+
 
 Now that you understand the root cause of the vulnerability, you can write a
 
@@ -1737,7 +1761,11 @@ strict or loose as you want. For example, you can exclude all matches that inclu
 
 each design choice creates a trade-off between higher rates of false positives
 
-and false negatives. Multi-Repository Variant Analysis
+and false negatives.
+
+### Multi-Repository Variant Analysis
+
+
 
 When hunting vulnerability variants in a single repository, you can afford
 
@@ -1899,7 +1927,11 @@ to the larger repositories as your rule becomes more accurate. With sufficient s
 
 You can also use GitHub’s custom code search to refine the list of repositories you want to analyze instead of using the top repositories. For example,
 
-you may wish to focus on XML repositories for XML-specific vulnerabilities. Summary
+you may wish to focus on XML repositories for XML-specific vulnerabilities.
+
+## Summary
+
+
 
 Automated code analysis tools offer powerful ways to analyze source code at
 

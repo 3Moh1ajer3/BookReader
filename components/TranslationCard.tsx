@@ -201,6 +201,7 @@ export const TranslationCard: React.FC<TranslationCardProps> = ({
                 <div className="flex items-center gap-2">
                   <button
                     id="save-word-btn"
+                    disabled={isSaved || !!translation.error}
                     onClick={() => onSaveWord(translation)}
                     className={`flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-semibold transition-all ${
                       isSaved
@@ -216,7 +217,7 @@ export const TranslationCard: React.FC<TranslationCardProps> = ({
                     ) : (
                       <>
                         <Bookmark className="w-3.5 h-3.5" />
-                        <span>ذخیره در واژه‌نامه</span>
+                        <span>{translation.error ? "ترجمه معتبر برای ذخیره موجود نیست" : "ذخیره در واژه‌نامه"}</span>
                       </>
                     )}
                   </button>

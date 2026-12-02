@@ -13,44 +13,26 @@ export const ConsultationModal: React.FC<ConsultationModalProps> = ({ isOpen, on
   const [name, setName] = useState("");
   const [contact, setContact] = useState("");
   const [organization, setOrganization] = useState("");
-  const [service, setService] = useState("hardening");
+  const [service, setService] = useState("consultation");
   const [details, setDetails] = useState("");
+  const [saving, setSaving] = useState(false);
+  const [error, setError] = useState("");
   const [submitted, setSubmitted] = useState(false);
   const [ticketId, setTicketId] = useState("");
 
   if (!isOpen) return null;
 
-  const handleSubmit = (e: React.FormEvent) => {
+  const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
-    if (!name.trim() || !contact.trim()) return;
-
-    const id = `ROHAM-ADVISORY-${Math.floor(10000 + Math.random() * 90000)}`;
-    setTicketId(id);
-    setSubmitted(true);
-
+    if (!name.trim() || !contact.trim() || saving) return;
+    setSaving(true); setError("");
+    const id = `ROHAM-ADVISORY-${crypto.randomUUID().slice(0, 8).toUpperCase()}`;
     try {
-      const requests = JSON.parse(localStorage.getItem("roham_consultation_requests") || "[]");
-      requests.push({
-        name,
-        contact,
-        organization,
-        service,
-        details,
-        ticketId: id,
-        date: new Date().toISOString(),
-      });
-      localStorage.setItem("roham_consultation_requests", JSON.stringify(requests));
-    } catch {}
-
-    submitPortalLead({
-      type: "consultation",
-      name,
-      contact,
-      organization,
-      subject: `مشاوره سازمانی (${service})`,
-      details,
-      trackingCode: id,
-    }).catch(() => {});
+      const result = await submitPortalLead({ type: "consultation", name: name.trim(), contact: contact.trim(), organization: organization.trim(), subject: `خدمات سازمانی (${service})`, details: details.trim(), trackingCode: id });
+      if (!result.ok) throw new Error(result.error || "ثبت درخواست انجام نشد. دوباره تلاش کنید.");
+      setTicketId(id); setSubmitted(true);
+    } catch (failure) { setError(failure instanceof Error ? failure.message : "ارتباط با سرور برقرار نشد."); }
+    finally { setSaving(false); }
   };
 
   const handleReset = () => {
@@ -97,7 +79,7 @@ export const ConsultationModal: React.FC<ConsultationModalProps> = ({ isOpen, on
             </div>
             <h4 className="text-lg font-bold text-slate-900 dark:text-white">درخواست جلسه با موفقیت ثبت شد</h4>
             <p className="text-xs sm:text-sm text-slate-600 dark:text-slate-300 max-w-sm mx-auto leading-relaxed">
-              تیم مشاوره راهبردی رهام ظرف حداکثر ۲۴ ساعت کاری جهت هماهنگی جلسه محرمانه و بررسی جزئیات با شما تماس خواهد گرفت.
+              درخواست شما برای بررسی نیاز و هماهنگی گفت‌وگو ثبت شد. از راه تماس واردشده با شما در ارتباط خواهیم بود.
             </p>
 
             <div className="p-3.5 rounded-xl bg-slate-50 dark:bg-slate-950 border border-slate-200 dark:border-slate-800 font-mono text-xs">
@@ -159,10 +141,10 @@ export const ConsultationModal: React.FC<ConsultationModalProps> = ({ isOpen, on
                 onChange={(e) => setService(e.target.value)}
                 className="w-full px-3.5 py-2 text-xs rounded-xl bg-slate-50 dark:bg-slate-950 border border-slate-300 dark:border-slate-800 text-slate-900 dark:text-white focus:outline-none focus:border-emerald-500"
               >
-                <option value="hardening">مشاوره و معماری هاردنینگ زیرساخت</option>
-                <option value="training">آموزش‌های سازمانی، Zero-Day و تحلیل بدافزار</option>
-                <option value="audit">تست نفوذ و سنجش مقاومت در برابر استیلرها</option>
-                <option value="personal">مشاوره اختصاصی امنیتی برای اشخاص کلیدی</option>
+                <option value="consultation">مشاوره امنیت و بررسی نیاز</option>
+                <option value="training">آموزش اختصاصی تیم</option>
+                <option value="custom">حل نیاز امنیتی اختصاصی</option>
+                <option value="discovery">برای انتخاب مسیر به راهنمایی نیاز دارم</option>
               </select>
             </div>
 
@@ -177,16 +159,18 @@ export const ConsultationModal: React.FC<ConsultationModalProps> = ({ isOpen, on
               />
             </div>
 
+            {error && <p role="alert" className="text-xs text-rose-600 dark:text-rose-400">{error}</p>}
             <div className="pt-2">
               <button
                 type="submit"
+                disabled={saving}
                 className="w-full py-3 text-xs font-semibold text-white bg-emerald-600 hover:bg-emerald-500 rounded-xl transition-all shadow-md flex items-center justify-center gap-2 cursor-pointer"
               >
-                <span>ارسال درخواست محرمانه</span>
+                <span>{saving ? "در حال ثبت…" : "ثبت درخواست گفت‌وگو"}</span>
                 <ArrowLeft className="w-4 h-4" />
               </button>
               <span className="block text-[11px] text-slate-500 text-center mt-2">
-                تمامی جلسات و مکاتبات تحت توافق‌نامه عدم افشا (NDA) برگزار می‌گردد.
+                در این مرحله، شرح کلی نیاز کافی است؛ اطلاعات دسترسی یا رمز عبور ارسال نکنید.
               </span>
             </div>
           </form>

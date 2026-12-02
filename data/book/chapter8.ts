@@ -34,7 +34,11 @@ to discover vulnerabilities in LibreDWG. You’ll write a custom harness and
 
 optimize it by removing fuzz blockers. Then, you’ll use Fuzz Introspector to
 
-analyze fuzz coverage and identify prime fuzzing targets. Advantages of Coverage-Guided Fuzzing
+analyze fuzz coverage and identify prime fuzzing targets.
+
+## Advantages of Coverage-Guided Fuzzing
+
+
 
 In Chapter 7, I referenced the “Fuzzing Like a Caveman” series, which walks
 
@@ -178,7 +182,11 @@ fuzzers excel in black-box situations in which the target is difficult to instru
 
 > The algorithm in question can identify “IHDR” as a syntax token by piggybacking on top of the deterministic, sequential bit flips that are already being performed by afl-fuzz across the entire file. It works by identifying runs of bytes that satisfy a simple property: that flipping them triggers an execution path that is distinct from the product of flipping stuff in the neighboring regions, yet consistent across the entire sequence of bytes.
 
-ment or write a harness for. Fuzzing with AFL++
+ment or write a harness for.
+
+## Fuzzing with AFL++
+
+
 
 One of the most prolific community fuzzing projects is American Fuzzy Lop
 
@@ -196,7 +204,7 @@ and install it yourself to avoid resource consumption issues and so you can
 
 debug problems more easily. Follow the instructions at https://github.com/
 
-### AFLplusplus/AFLplusplus/blob/stable/docs/INSTALL.md (the examples use
+AFLplusplus/AFLplusplus/blob/stable/docs/INSTALL.md (the examples use
 
 version 4.21c). This will take a while to complete due to the number of build
 
@@ -298,7 +306,6 @@ The AFL++ interface should look something like Figure 8-1. Check this
 regularly to ensure that the fuzzing session is progressing as expected.
 
 ![Figure 8-1](/images/fig-8-1.png)
-
 
 *Figure 8-1: The AFL++ status screen*
 
@@ -403,7 +410,11 @@ fuzzing. Even with an unoptimized harness, minimal inputs, no sanitizers,
 
 and weak coverage, AFL++ is able to “intelligently” explore the program and
 
-eventually trigger crashes. The only ingredient it needs is time. Fuzzing Optimizations
+eventually trigger crashes. The only ingredient it needs is time.
+
+## Fuzzing Optimizations
+
+
 
 “Fuzz and forget” can be an effective strategy. However, while this may work
 
@@ -411,7 +422,11 @@ for a simple program like dwgread, it’s unlikely that using it for a complex
 
 program will scale well. To improve on fuzzing performance, you can try the
 
-optimization techniques described here. Patching Validation Checks
+optimization techniques described here.
+
+### Patching Validation Checks
+
+
 
 While an out-of-bounds read vulnerability exists in bit_calc_CRC, you want to
 
@@ -650,7 +665,6 @@ shown in Figure 8-2.
 
 ![Figure 8-2](/images/fig-8-2.png)
 
-
 *Figure 8-2: The fuzzing session with patched CRC validation*
 
 For example, in a similar run time compared to the previous fuzzing
@@ -675,7 +689,11 @@ again given enough time, there are also potential vulnerabilities in other
 
 functions, such as decode_R13_R2000, decode_R2004, and decode_R2007, that you
 
-may not be able to find with your current input corpus. Minimizing the Seed Corpus
+may not be able to find with your current input corpus.
+
+### Minimizing the Seed Corpus
+
+
 
 When you first started fuzzing dwgread, you used a single input file for the
 
@@ -714,7 +732,6 @@ far exceed the counts from the previous sessions. This reflects the greater
 coverage provided by the new corpus.
 
 ![Figure 8-3](/images/fig-8-3.png)
-
 
 *Figure 8-3: The fuzzing session with the minimized corpus*
 
@@ -807,7 +824,11 @@ Interestingly, while many sections in the crash file trigger errors and
 
 warnings due to various checks ❶, this doesn’t prevent execution from reaching the vulnerability. Nevertheless, you should always ensure that your crashes
 
-can work on a release build of the target. Writing a Harness
+can work on a release build of the target.
+
+### Writing a Harness
+
+
 
 As mentioned in the introduction to this chapter, one of the advantages of
 
@@ -931,7 +952,11 @@ You should observe a multifold increase in speed; instead of hundreds
 
 of executions per second, you should be getting thousands most of the time,
 
-depending on the current input being fuzzed. Fuzzing in Parallel
+depending on the current input being fuzzed.
+
+### Fuzzing in Parallel
+
+
 
 If you have enough processors or cores, you can run several fuzzers at once
 
@@ -960,7 +985,11 @@ $ afl-fuzz -i fuzz-in-cmin -o fuzz-out -S asan -- examples/llvmfuzz-asan
 
 You may notice that the harness compiled with ASan runs slower than
 
-the original harness, but thanks to persistent mode it should still be reasonably fast. This will help you catch potential memory corruption vulnerabilities that don’t lead directly to crashes but could still be exploitable. Measuring Fuzzing Coverage with afl-cov
+the original harness, but thanks to persistent mode it should still be reasonably fast. This will help you catch potential memory corruption vulnerabilities that don’t lead directly to crashes but could still be exploitable.
+
+## Measuring Fuzzing Coverage with afl-cov
+
+
 
 So far, you’ve mostly improved the fuzzing speed and efficiency by using
 
@@ -1029,7 +1058,6 @@ opening the generated index.html file in libredwg-gcov/fuzz-out/default/cov/web.
 The report should look like Figure 8-4.
 
 ![Figure 8-4](/images/fig-8-4.png)
-
 
 *Figure 8-4: The coverage report for your fuzzer*
 
@@ -1133,7 +1161,7 @@ local version instead of cloning LibreDWG. Copy your modified libredwg
 
 into projects/libredwg and edit the Dockerfile to match Listing 8-6.
 
-### Dockerfile FROM gcr.io/oss-fuzz-base/base-builder
+Dockerfile FROM gcr.io/oss-fuzz-base/base-builder
 
 \`\`\`text
 RUN apt-get update && apt-get install -y autoconf libtool texinfo
@@ -1222,7 +1250,11 @@ $ python -m http.server 8080
 
 Access the report at http://localhost:8080/fuzz_report.html. The next step
 
-is to analyze it for ways to improve your fuzzing session. Identifying Fuzz Blockers
+is to analyze it for ways to improve your fuzzing session.
+
+### Identifying Fuzz Blockers
+
+
 
 One of the key uses of the Fuzz Introspector report is to identify fuzz blockers that prevent the fuzzer from reaching more lines of code. This is similar
 
@@ -1278,7 +1310,11 @@ Due to Fuzz Introspector’s sentinel check ❶, which we overlooked while
 
 modifying the code earlier, the code path defaults to an error, thereby missing out on further parsing of the DWG data. In this case, you should modify
 
-the source code again to pass this check, as discussed earlier. Analyzing Function Complexity
+the source code again to pass this check, as discussed earlier.
+
+### Analyzing Function Complexity
+
+
 
 Fuzz Introspector provides another useful analysis, function complexity, that
 
@@ -1307,7 +1343,6 @@ in the Project Functions Overview table, you’ll find that dwg_write_file and
 dwg_encode rank as the first and second functions.
 
 ![Figure 8-5](/images/fig-8-5.png)
-
 
 *Figure 8-5: The code complexity of functions in LibreDWG*
 
@@ -1347,7 +1382,11 @@ coverage data. This feature, which is still in the experimental stage, offers
 
 the promise of fully automated fuzzing. However, as you’ve seen, there are
 
-always edge cases that require a human in the loop to deal with. Summary
+always edge cases that require a human in the loop to deal with.
+
+## Summary
+
+
 
 The hidden complexity of fuzzing leads many researchers to treat it as a
 

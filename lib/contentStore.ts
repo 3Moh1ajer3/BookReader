@@ -47,6 +47,13 @@ export const DEFAULT_CATEGORIES: ContentCategory[] = [
     targetType: "all",
   },
   {
+    id: "cat-magazine",
+    name: "مجله",
+    slug: "magazine",
+    description: "مقاله‌ها، پرونده‌ها و یادداشت‌های تحریریهٔ مجلهٔ رهام",
+    targetType: "blog",
+  },
+  {
     id: "cat-malware",
     name: "بدافزارها و استیلرها",
     slug: "malware-infostealers",
@@ -1001,15 +1008,15 @@ const LOCAL_NEWS_KEY = "roham_cms_news_articles_v2";
 
 export function getLocalContentStore(): { blogPosts: BlogPost[]; newsArticles: NewsArticle[] } {
   if (typeof window === "undefined") {
-    return { blogPosts: DEFAULT_BLOG_POSTS, newsArticles: DEFAULT_NEWS_ARTICLES };
+    return { blogPosts: [], newsArticles: [] };
   }
-  let blogPosts = DEFAULT_BLOG_POSTS;
-  let newsArticles = DEFAULT_NEWS_ARTICLES;
+  let blogPosts: BlogPost[] = [];
+  let newsArticles: NewsArticle[] = [];
   try {
     const rawBlog = localStorage.getItem(LOCAL_BLOG_KEY);
     if (rawBlog) {
       const parsed = JSON.parse(rawBlog);
-      if (Array.isArray(parsed) && parsed.length > 0) {
+      if (Array.isArray(parsed)) {
         blogPosts = parsed.map((b: BlogPost) => {
           // پاکسازی بخش‌های ساختگی قدیمی از پست‌های تولیدشده قبلی
           if (b.id?.startsWith("blog-") && b.content?.actionableTakeaways?.some((t) => t.includes("بروزرسانی فوری نسخه‌های آسیب‌پذیر به آخرین پچ امنیتی"))) {
@@ -1026,8 +1033,6 @@ export function getLocalContentStore(): { blogPosts: BlogPost[]; newsArticles: N
           return b;
         });
       }
-    } else {
-      localStorage.setItem(LOCAL_BLOG_KEY, JSON.stringify(DEFAULT_BLOG_POSTS));
     }
   } catch {}
 
@@ -1035,7 +1040,7 @@ export function getLocalContentStore(): { blogPosts: BlogPost[]; newsArticles: N
     const rawNews = localStorage.getItem(LOCAL_NEWS_KEY);
     if (rawNews) {
       const parsed = JSON.parse(rawNews);
-      if (Array.isArray(parsed) && parsed.length > 0) {
+      if (Array.isArray(parsed)) {
         newsArticles = parsed.map((n: NewsArticle) => {
           // پاکسازی بخش‌های ساختگی قدیمی (IoC و چک‌لیست ساختگی) از خبرهای تولیدشده قبلی
           if (
@@ -1054,19 +1059,17 @@ export function getLocalContentStore(): { blogPosts: BlogPost[]; newsArticles: N
           return n;
         });
       }
-    } else {
-      localStorage.setItem(LOCAL_NEWS_KEY, JSON.stringify(DEFAULT_NEWS_ARTICLES));
     }
   } catch {}
 
-  return { blogPosts, newsArticles };
+  return { blogPosts: blogPosts.filter(post => post.status === "published"), newsArticles: newsArticles.filter(article => article.status === "published") };
 }
 
 function saveLocalContentStore(blogPosts: BlogPost[], newsArticles: NewsArticle[]): void {
   if (typeof window === "undefined") return;
   try {
-    localStorage.setItem(LOCAL_BLOG_KEY, JSON.stringify(blogPosts));
-    localStorage.setItem(LOCAL_NEWS_KEY, JSON.stringify(newsArticles));
+    localStorage.setItem(LOCAL_BLOG_KEY, JSON.stringify(blogPosts.filter(post => post.status === "published")));
+    localStorage.setItem(LOCAL_NEWS_KEY, JSON.stringify(newsArticles.filter(article => article.status === "published")));
   } catch {}
 }
 
@@ -1085,6 +1088,7 @@ async function callContentApi<T>(
     }
     if (method === "POST") {
       headers["Content-Type"] = "application/json";
+      if (body && typeof body === "object" && "idempotencyKey" in body && typeof body.idempotencyKey === "string") headers["Idempotency-Key"] = body.idempotencyKey;
     }
 
     const res = await fetch(`/api/content.php?action=${encodeURIComponent(action)}`, {
@@ -1092,6 +1096,7 @@ async function callContentApi<T>(
       headers,
       body: method === "POST" && body ? JSON.stringify(body) : undefined,
       cache: "no-store",
+      signal: AbortSignal.timeout(20000),
     });
 
     const text = await res.text();
@@ -1114,7 +1119,7 @@ function getLocalCategories(): ContentCategory[] {
     const raw = localStorage.getItem(LOCAL_CATEGORIES_KEY);
     if (raw) {
       const parsed = JSON.parse(raw);
-      if (Array.isArray(parsed) && parsed.length > 0) return parsed;
+      if (Array.isArray(parsed)) return parsed;
     }
   } catch {}
   return DEFAULT_CATEGORIES;
@@ -1134,9 +1139,9 @@ export async function fetchContentStore(): Promise<{
   blogPosts: BlogPost[];
   newsArticles: NewsArticle[];
   categories: ContentCategory[];
-  source: "mysql" | "local";
+  source: "mysql" | "unavailable";
+  error?: string;
 }> {
-  const local = getLocalContentStore();
   const localCats = getLocalCategories();
 
   const res = await callContentApi<{
@@ -1153,7 +1158,7 @@ export async function fetchContentStore(): Promise<{
     needsSeed?: boolean;
   }>("list", "GET");
 
-  if (res.isPhpAvailable && res.ok && res.data) {
+  if (res.isPhpAvailable && res.ok && res.data && res.data.ok !== false && res.data.success !== false) {
     const rawData = res.data;
     const serverBlogs = Array.isArray(rawData.blogPosts)
       ? rawData.blogPosts
@@ -1172,13 +1177,15 @@ export async function fetchContentStore(): Promise<{
       : [];
 
     // نرمال‌سازی فیلد keywords
-    const normalizedBlogs = (serverBlogs.length > 0 ? serverBlogs : local.blogPosts).map((b) => ({
+    const normalizedBlogs = serverBlogs.map((b) => ({
       ...b,
       keywords: b.keywords && b.keywords.length > 0 ? b.keywords : b.tags || [],
     }));
-    const normalizedNews = (serverNews.length > 0 ? serverNews : local.newsArticles).map((n) => ({
+    const normalizedNews = serverNews.map((n) => ({
       ...n,
       keywords: n.keywords && n.keywords.length > 0 ? n.keywords : n.tags || [],
+      tldr: n.tldr && n.tldr.length > 0 ? n.tldr : n.keyHighlights || [],
+      keyHighlights: n.keyHighlights && n.keyHighlights.length > 0 ? n.keyHighlights : n.tldr || [],
     }));
     const finalCats = serverCats.length > 0 ? serverCats : localCats;
 
@@ -1193,71 +1200,28 @@ export async function fetchContentStore(): Promise<{
     };
   }
 
-  // حالت لوکال
-  const normalizedBlogs = local.blogPosts.map((b) => ({
-    ...b,
-    keywords: b.keywords && b.keywords.length > 0 ? b.keywords : b.tags || [],
-  }));
-  const normalizedNews = local.newsArticles.map((n) => ({
-    ...n,
-    keywords: n.keywords && n.keywords.length > 0 ? n.keywords : n.tags || [],
-  }));
-
-  return {
-    blogPosts: normalizedBlogs,
-    newsArticles: normalizedNews,
-    categories: localCats,
-    source: "local",
-  };
+  return { blogPosts: [], newsArticles: [], categories: localCats, source: "unavailable", error: "ارتباط با بخش رسانه برقرار نشد. دوباره تلاش کنید." };
 }
 
-export async function adminSaveCategory(category: ContentCategory): Promise<{
-  ok: boolean;
-  message: string;
-  error?: string;
-  categories: ContentCategory[];
-}> {
-  const localCats = getLocalCategories();
-  const updatedList = [...localCats];
-  const existsIdx = updatedList.findIndex((c) => c.id === category.id || c.slug === category.slug);
-  if (existsIdx >= 0) {
-    updatedList[existsIdx] = category;
-  } else {
-    updatedList.push(category);
-  }
-  saveLocalCategories(updatedList);
-
-  const res = await callContentApi<{ ok?: boolean; message?: string; error?: string }>("save_category", "POST", {
-    category,
-  });
-
-  if (res.isPhpAvailable && !res.ok) {
-    const errMsg = res.data?.error || "خطا در ذخیره دسته‌بندی در دیتابیس";
-    return { ok: false, message: errMsg, error: errMsg, categories: updatedList };
-  }
-
-  return {
-    ok: true,
-    message: res.data?.message || "دسته‌بندی با موفقیت ذخیره شد.",
-    categories: updatedList,
-  };
+interface ContentMutationResponse {
+  ok?: boolean; success?: boolean; message?: string;
+  error?: string | { message?: string }; data?: unknown;
 }
-
-export async function adminDeleteCategory(categoryId: string): Promise<{
-  ok: boolean;
-  message: string;
-  categories: ContentCategory[];
-}> {
-  const localCats = getLocalCategories();
-  const updatedList = localCats.filter((c) => c.id !== categoryId);
-  saveLocalCategories(updatedList);
-
-  await callContentApi("delete_category", "POST", { id: categoryId });
-  return {
-    ok: true,
-    message: "دسته‌بندی حذف شد.",
-    categories: updatedList,
-  };
+async function mutateContent(action: string, body: unknown) {
+  const result = await callContentApi<ContentMutationResponse>(action, "POST", body);
+  const ok = result.ok && (result.data?.ok === true || result.data?.success === true);
+  const error = typeof result.data?.error === "string" ? result.data.error : result.data?.error?.message;
+  return { ok, message: ok ? result.data?.message || "تغییرات در سرور ذخیره شد." : error || "ارتباط با سرور برقرار نشد؛ هیچ تغییری به صورت محلی ثبت نشده است.", data: result.data?.data };
+}
+export async function adminSaveCategory(category: ContentCategory) {
+  const result = await mutateContent("save_category", { category });
+  const store = result.ok ? await fetchContentStore() : null;
+  return { ...result, error: result.ok ? undefined : result.message, categories: store?.categories || getLocalCategories() };
+}
+export async function adminDeleteCategory(categoryId: string) {
+  const result = await mutateContent("delete_category", { id: categoryId });
+  const store = result.ok ? await fetchContentStore() : null;
+  return { ...result, categories: store?.categories || getLocalCategories() };
 }
 
 export async function incrementContentView(contentType: "blog" | "news", id: string): Promise<void> {
@@ -1272,105 +1236,37 @@ export async function incrementContentView(contentType: "blog" | "news", id: str
   await callContentApi("view", "POST", { contentType, id });
 }
 
-export async function adminSaveBlogPost(post: BlogPost): Promise<{
-  ok: boolean;
-  message: string;
-  error?: string;
-  blogPosts: BlogPost[];
-}> {
-  const local = getLocalContentStore();
-  let updatedList = [...local.blogPosts];
-  if (post.isFeatured) {
-    updatedList = updatedList.map((p) => (p.id === post.id ? p : { ...p, isFeatured: false }));
-  }
-  const existsIdx = updatedList.findIndex((p) => p.id === post.id);
-  if (existsIdx >= 0) {
-    updatedList[existsIdx] = post;
-  } else {
-    updatedList.unshift(post);
-  }
-  saveLocalContentStore(updatedList, local.newsArticles);
-
-  const res = await callContentApi<{ ok?: boolean; message?: string; error?: string }>("save_blog", "POST", {
-    post,
-  });
-
-  if (res.isPhpAvailable && !res.ok) {
-    const errMsg = res.data?.error || "خطا در ذخیره مقاله در دیتابیس";
-    return { ok: false, message: errMsg, error: errMsg, blogPosts: updatedList };
-  }
-
-  return {
-    ok: true,
-    message: res.data?.message || "مقاله وبلاگ با موفقیت در دیتابیس ذخیره و منتشر شد.",
-    blogPosts: updatedList,
-  };
+export async function adminSaveBlogPost(post: BlogPost) {
+  return adminUpsertContent({ action: "upsert_content", type: "blog", content: {
+    slug: post.slug, title: post.title, subtitle: post.subtitle, summary: post.summary,
+    categoryId: post.categoryId || getLocalCategories().find(category => category.name === post.category)?.slug, status: post.status, publishedAt: post.publishedAt,
+    author: { name: post.author, role: post.authorRole }, tags: post.tags || post.keywords,
+    difficulty: post.difficulty, readTimeMinutes: post.readTimeMinutes, isFeatured: post.isFeatured,
+    tldr: post.tldr, takeaways: post.takeaways || post.content.actionableTakeaways, references: post.references || post.content.references,
+    source: post.source ? { name: post.source, url: post.sourceUrl } : undefined,
+    bodyMarkdown: reconstructBlogMarkdown(post),
+  } });
 }
-
-export async function adminDeleteBlogPost(postId: string): Promise<{
-  ok: boolean;
-  message: string;
-  blogPosts: BlogPost[];
-}> {
-  const local = getLocalContentStore();
-  const updatedList = local.blogPosts.filter((p) => p.id !== postId);
-  saveLocalContentStore(updatedList, local.newsArticles);
-
-  await callContentApi("delete_blog", "POST", { id: postId });
-  return {
-    ok: true,
-    message: "مقاله وبلاگ حذف شد.",
-    blogPosts: updatedList,
-  };
+export async function adminDeleteBlogPost(postId: string) {
+  const result = await mutateContent("delete_content", { id: postId });
+  const store = result.ok ? await fetchContentStore() : null;
+  return { ...result, blogPosts: store?.blogPosts || getLocalContentStore().blogPosts };
 }
-
-export async function adminSaveNewsArticle(article: NewsArticle): Promise<{
-  ok: boolean;
-  message: string;
-  error?: string;
-  newsArticles: NewsArticle[];
-}> {
-  const local = getLocalContentStore();
-  const updatedList = [...local.newsArticles];
-  const existsIdx = updatedList.findIndex((n) => n.id === article.id);
-  if (existsIdx >= 0) {
-    updatedList[existsIdx] = article;
-  } else {
-    updatedList.unshift(article);
-  }
-  saveLocalContentStore(local.blogPosts, updatedList);
-
-  const res = await callContentApi<{ ok?: boolean; message?: string; error?: string }>("save_news", "POST", {
-    article,
-  });
-
-  if (res.isPhpAvailable && !res.ok) {
-    const errMsg = res.data?.error || "خطا در ذخیره خبر در دیتابیس";
-    return { ok: false, message: errMsg, error: errMsg, newsArticles: updatedList };
-  }
-
-  return {
-    ok: true,
-    message: res.data?.message || "خبر / هشدار امنیتی با موفقیت در دیتابیس ذخیره شد.",
-    newsArticles: updatedList,
-  };
+export async function adminSaveNewsArticle(article: NewsArticle) {
+  return adminUpsertContent({ action: "upsert_content", type: "news", content: {
+    slug: article.slug, title: article.title, subtitle: article.subtitle, summary: article.summary,
+    categoryId: article.categoryId || getLocalCategories().find(category => category.name === article.categoryLabel || category.slug === article.category)?.slug, status: article.status, publishedAt: article.publishedAt,
+    tags: article.tags || article.keywords, severity: article.severity?.toLowerCase(),
+    isBreaking: article.isBreaking, source: { name: article.source || "رهام", url: article.sourceUrl },
+    author: { name: article.author, role: article.authorRole }, references: article.references || article.content?.references,
+    tldr: article.tldr || article.keyHighlights, iocs: article.iocs, readTimeMinutes: article.readTimeMinutes,
+    bodyMarkdown: reconstructNewsMarkdown(article),
+  } });
 }
-
-export async function adminDeleteNewsArticle(articleId: string): Promise<{
-  ok: boolean;
-  message: string;
-  newsArticles: NewsArticle[];
-}> {
-  const local = getLocalContentStore();
-  const updatedList = local.newsArticles.filter((n) => n.id !== articleId);
-  saveLocalContentStore(local.blogPosts, updatedList);
-
-  await callContentApi("delete_news", "POST", { id: articleId });
-  return {
-    ok: true,
-    message: "گزارش خبری حذف شد.",
-    newsArticles: updatedList,
-  };
+export async function adminDeleteNewsArticle(articleId: string) {
+  const result = await mutateContent("delete_content", { id: articleId });
+  const store = result.ok ? await fetchContentStore() : null;
+  return { ...result, newsArticles: store?.newsArticles || getLocalContentStore().newsArticles };
 }
 
 export interface UpsertContentPayload {
@@ -1466,152 +1362,19 @@ export function reconstructNewsMarkdown(article: NewsArticle): string {
 }
 
 export async function adminUpsertContent(payload: UpsertContentPayload): Promise<{
-  ok: boolean;
-  message: string;
-  error?: string;
-  data?: any;
-  blogPosts?: BlogPost[];
-  newsArticles?: NewsArticle[];
+  ok: boolean; message: string; error?: string; data?: unknown;
+  blogPosts?: BlogPost[]; newsArticles?: NewsArticle[];
 }> {
-  const local = getLocalContentStore();
-  let updatedBlogPosts = [...local.blogPosts];
-  let updatedNewsArticles = [...local.newsArticles];
-
-  // Optimistically or locally reflect changes
-  if (payload.type === "blog") {
-    const slug = payload.content.slug || `post-${Date.now()}`;
-    const authorName =
-      typeof payload.content.author === "object"
-        ? payload.content.author?.name
-        : payload.content.author || "تیم پژوهش امنیت سایبری رهام";
-    const authorRole =
-      typeof payload.content.author === "object"
-        ? payload.content.author?.role || "Roham Threat Research Labs"
-        : "Roham Threat Research Labs";
-
-    const blogItem: BlogPost = {
-      id: slug,
-      slug,
-      title: payload.content.title,
-      subtitle: payload.content.subtitle || "",
-      summary: payload.content.summary,
-      category: payload.content.categoryId || "استیلر و بدافزار",
-      categoryId: payload.content.categoryId,
-      readTime: payload.content.readTimeMinutes ? `${payload.content.readTimeMinutes} دقیقه` : "۸ دقیقه",
-      readTimeMinutes: payload.content.readTimeMinutes || 8,
-      date: new Date().toLocaleDateString("fa-IR", { month: "long", year: "numeric" }),
-      publishedAt: payload.content.publishedAt || new Date().toISOString(),
-      author: authorName,
-      authorRole,
-      difficulty: (payload.content.difficulty as any) || "تخصصی (Deep-Dive)",
-      keywords: payload.content.tags || [],
-      tags: payload.content.tags || [],
-      status: (payload.content.status as any) || "published",
-      isFeatured: !!payload.content.isFeatured,
-      views: 1,
-      tldr: payload.content.tldr || [],
-      takeaways: payload.content.takeaways || [],
-      references: payload.content.references || [],
-      bodyMarkdown: payload.content.bodyMarkdown,
-      content: {
-        intro: "",
-        sections: [],
-        conclusion: "",
-        actionableTakeaways: payload.content.takeaways || [],
-      },
-    };
-
-    const exIdx = updatedBlogPosts.findIndex((b) => b.slug === slug || b.id === slug);
-    if (exIdx >= 0) {
-      updatedBlogPosts[exIdx] = { ...updatedBlogPosts[exIdx], ...blogItem };
-    } else {
-      updatedBlogPosts.unshift(blogItem);
-    }
-    saveLocalContentStore(updatedBlogPosts, updatedNewsArticles);
-  } else {
-    const slug = payload.content.slug || `news-${Date.now()}`;
-    const sourceName =
-      typeof payload.content.source === "object"
-        ? payload.content.source?.name
-        : payload.content.source || "Roham Threat Intel";
-    const sourceUrl =
-      typeof payload.content.source === "object" ? payload.content.source?.url : undefined;
-
-    const newsItem: NewsArticle = {
-      id: slug,
-      slug,
-      title: payload.content.title,
-      subtitle: payload.content.subtitle || "",
-      category: (payload.content.categoryId as any) || "urgent",
-      categoryLabel: payload.content.categoryId || "هشدار امنیتی",
-      categoryId: payload.content.categoryId,
-      severity: (payload.content.severity as any) || "CRITICAL",
-      status: (payload.content.status as any) || "published",
-      isBreaking: !!payload.content.isBreaking,
-      date: new Date().toLocaleDateString("fa-IR", { month: "long", year: "numeric" }),
-      publishedAt: payload.content.publishedAt || new Date().toISOString(),
-      readTime: payload.content.readTimeMinutes ? `${payload.content.readTimeMinutes} دقیقه` : "۵ دقیقه",
-      readTimeMinutes: payload.content.readTimeMinutes || 5,
-      author: "تحریریه امنیت سایبری و هوش تهدیدات رهام",
-      source: sourceName,
-      sourceUrl,
-      views: 1,
-      summary: payload.content.summary,
-      keyHighlights: payload.content.tldr || [],
-      keywords: payload.content.tags || [],
-      tags: payload.content.tags || [],
-      iocs: payload.content.iocs || [],
-      sections: [],
-      bodyMarkdown: payload.content.bodyMarkdown,
-    };
-
-    const exIdx = updatedNewsArticles.findIndex((n) => n.slug === slug || n.id === slug);
-    if (exIdx >= 0) {
-      updatedNewsArticles[exIdx] = { ...updatedNewsArticles[exIdx], ...newsItem };
-    } else {
-      updatedNewsArticles.unshift(newsItem);
-    }
-    saveLocalContentStore(updatedBlogPosts, updatedNewsArticles);
-  }
-
-  const res = await callContentApi<{
-    ok?: boolean;
-    success?: boolean;
-    message?: string;
-    error?: string | { message?: string };
-    data?: any;
-  }>("upsert_content", "POST", payload);
-
-  const isOk = (res.data?.ok || res.data?.success || res.ok) ?? false;
-  const errMsg = typeof res.data?.error === "string" ? res.data.error : res.data?.error?.message || "خطا در ثبت محتوا";
-
-  return {
-    ok: isOk,
-    message: res.data?.message || (isOk ? "محتوا با موفقیت ثبت شد." : errMsg),
-    error: isOk ? undefined : errMsg,
-    data: res.data?.data,
-    blogPosts: updatedBlogPosts,
-    newsArticles: updatedNewsArticles,
-  };
+  const result = await mutateContent("upsert_content", payload);
+  if (!result.ok) return { ...result, error: result.message };
+  // Server-confirmed data only. An unavailable refresh cannot invent a local publication.
+  const store = await fetchContentStore();
+  return { ...result, ...(store.source === "mysql" ? { blogPosts: store.blogPosts, newsArticles: store.newsArticles } : {}) };
 }
-
-export async function adminResetDefaultContent(): Promise<{
-  ok: boolean;
-  message: string;
-  blogPosts: BlogPost[];
-  newsArticles: NewsArticle[];
-}> {
-  saveLocalContentStore(DEFAULT_BLOG_POSTS, DEFAULT_NEWS_ARTICLES);
-  await callContentApi("reset_defaults", "POST", {
-    blogPosts: DEFAULT_BLOG_POSTS,
-    newsArticles: DEFAULT_NEWS_ARTICLES,
-  });
-  return {
-    ok: true,
-    message: "مقالات و اخبار پیش‌فرض با موفقیت بازنشانی شدند.",
-    blogPosts: DEFAULT_BLOG_POSTS,
-    newsArticles: DEFAULT_NEWS_ARTICLES,
-  };
+export async function adminResetDefaultContent() {
+  const result = await mutateContent("reset_defaults", { blogPosts: DEFAULT_BLOG_POSTS, newsArticles: DEFAULT_NEWS_ARTICLES });
+  const store = result.ok ? await fetchContentStore() : getLocalContentStore();
+  return { ...result, blogPosts: store.blogPosts, newsArticles: store.newsArticles };
 }
 
 export const saveBlogPostToStore = adminSaveBlogPost;
@@ -1619,1146 +1382,4 @@ export const deleteBlogPostFromStore = adminDeleteBlogPost;
 export const saveNewsArticleToStore = adminSaveNewsArticle;
 export const deleteNewsArticleFromStore = adminDeleteNewsArticle;
 export const resetContentStoreToDefaults = adminResetDefaultContent;
-
-// ============================================================================
-// SMART DUAL-MODEL AI AUTO-PUBLISHER & MEDIA PIPELINE
-// ============================================================================
-
-export interface AiModelNodeConfig {
-  provider: "google_gemini" | "openai_compatible";
-  baseUrl: string;
-  modelName: string;
-  envKeyName: string;
-  temperature: number;
-  maxTokens: number;
-  roleDescription: string;
-  customInstructions?: string;
-}
-
-export interface AiPipelineConfig {
-  lightModel: AiModelNodeConfig;
-  strongModel: AiModelNodeConfig;
-  mediaConfig: {
-    uploadFolder: string;
-    downloadImages: boolean;
-    maxImagesPerPost: number;
-    organizeByMonth: boolean;
-  };
-  updatedAt?: string;
-}
-
-export const DEFAULT_AI_PIPELINE_CONFIG: AiPipelineConfig = {
-  lightModel: {
-    provider: "google_gemini",
-    baseUrl: "https://generativelanguage.googleapis.com/v1beta",
-    modelName: "gemini-3-flash-preview",
-    envKeyName: "GEMINI_API_KEY",
-    temperature: 0.1,
-    maxTokens: 4096,
-    roleDescription: "پالایشگر سریع DOM، حذف هدر/فوتر و استخراج‌کننده ساختار خام و لینک تصاویر",
-  },
-  strongModel: {
-    provider: "google_gemini",
-    baseUrl: "https://generativelanguage.googleapis.com/v1beta",
-    modelName: "gemini-3.1-pro-preview",
-    envKeyName: "GEMINI_API_KEY",
-    temperature: 0.3,
-    maxTokens: 8192,
-    roleDescription: "مترجم تخصصی امنیت سایبری، تحلیلگر CVE/IoC و معمار ساختار استاندارد خبر و وبلاگ",
-    customInstructions:
-      "ترجمه باید کاملاً روان، تخصصی و وفادار به ادبیات فنی امنیت سایبری (حفظ اصطلاحات کلیدی مانند Zero-Day, RCE, DPAPI, C2 در کنار معادل فارسی) باشد.",
-  },
-  mediaConfig: {
-    uploadFolder: "uploads/media",
-    downloadImages: true,
-    maxImagesPerPost: 10,
-    organizeByMonth: true,
-  },
-};
-
-const AI_CONFIG_STORAGE_KEY = "roham_ai_pipeline_config_v1";
-
-export async function fetchAiPipelineConfig(): Promise<{
-  config: AiPipelineConfig;
-  serverStatus: {
-    lightKeyReady: boolean;
-    strongKeyReady: boolean;
-    uploadDirWritable: boolean;
-  };
-}> {
-  let localConfig = DEFAULT_AI_PIPELINE_CONFIG;
-  if (typeof window !== "undefined") {
-    try {
-      const saved = localStorage.getItem(AI_CONFIG_STORAGE_KEY);
-      if (saved) {
-        localConfig = { ...DEFAULT_AI_PIPELINE_CONFIG, ...JSON.parse(saved) };
-      }
-    } catch {}
-  }
-
-  try {
-    const token = getStoredToken();
-    const res = await fetch("/api/auto-publisher.php?action=get_config", {
-      headers: token ? { Authorization: `Bearer ${token}` } : {},
-    });
-    const text = await res.text();
-    if (!text.trim().startsWith("<?php") && !text.trim().startsWith("<!DOCTYPE")) {
-      const data = JSON.parse(text);
-      if (data && data.ok && data.config) {
-        if (typeof window !== "undefined") {
-          localStorage.setItem(AI_CONFIG_STORAGE_KEY, JSON.stringify(data.config));
-        }
-        return {
-          config: data.config,
-          serverStatus: data.serverStatus || {
-            lightKeyReady: true,
-            strongKeyReady: true,
-            uploadDirWritable: true,
-          },
-        };
-      }
-    }
-  } catch {}
-
-  return {
-    config: localConfig,
-    serverStatus: {
-      lightKeyReady: true,
-      strongKeyReady: true,
-      uploadDirWritable: true,
-    },
-  };
-}
-
-export async function saveAiPipelineConfig(config: AiPipelineConfig): Promise<{
-  ok: boolean;
-  message: string;
-  config: AiPipelineConfig;
-}> {
-  if (typeof window !== "undefined") {
-    try {
-      localStorage.setItem(AI_CONFIG_STORAGE_KEY, JSON.stringify(config));
-    } catch {}
-  }
-
-  try {
-    const token = getStoredToken();
-    const res = await fetch("/api/auto-publisher.php?action=save_config", {
-      method: "POST",
-      headers: {
-        "Content-Type": "application/json",
-        ...(token ? { Authorization: `Bearer ${token}` } : {}),
-      },
-      body: JSON.stringify({ action: "save_config", config }),
-    });
-    const text = await res.text();
-    if (!text.trim().startsWith("<?php") && !text.trim().startsWith("<!DOCTYPE")) {
-      const data = JSON.parse(text);
-      if (data && data.ok) {
-        return {
-          ok: true,
-          message: data.message || "تنظیمات مدل‌های هوش مصنوعی در دیتابیس ذخیره شد.",
-          config: data.config || config,
-        };
-      }
-    }
-  } catch {}
-
-  return {
-    ok: true,
-    message: "تنظیمات مدل سبک، مدل قوی و پوشه رسانه با موفقیت ذخیره شد.",
-    config,
-  };
-}
-
-/**
- * ترجمه کامل و بدون حذفیات متن انگلیسی به فارسی (بدون برش یا خلاصه‌سازی)
- * اگر پاراگراف طولانی باشد، آن را بر اساس جملات تقسیم کرده و تمام بخش‌ها را کامل ترجمه و به هم متصل می‌کند.
- */
-async function translateSingleChunkToPersian(chunk: string): Promise<string> {
-  const trimmed = chunk.trim();
-  if (!trimmed) return "";
-  // اگر متن از قبل فارسی است یا فقط کد/لینک است، همان را برگردان
-  if (/[\u0600-\u06FF]/.test(trimmed) && (trimmed.match(/[\u0600-\u06FF]/g)?.length || 0) > trimmed.length * 0.25) {
-    return trimmed;
-  }
-
-  // ۱. اولویت نخست: مسیر سرور Gemini/GTX اختصاصی رهام (/api/gemini/translate)
-  try {
-    const controller = new AbortController();
-    const timeoutId = setTimeout(() => controller.abort(), 8000);
-    const res = await fetch("/api/gemini/translate", {
-      method: "POST",
-      headers: { "Content-Type": "application/json" },
-      signal: controller.signal,
-      body: JSON.stringify({ text: trimmed, targetLang: "fa" }),
-    });
-    clearTimeout(timeoutId);
-    if (res.ok) {
-      const data = await res.json();
-      if (data && data.ok && typeof data.text === "string" && data.text.trim()) {
-        return data.text.trim();
-      }
-    }
-  } catch {}
-
-  // ۲. اولویت دوم مستقیم کلاینت: Google Translate GTX با تایم‌اوت ۵ ثانیه‌ای
-  try {
-    const controller = new AbortController();
-    const timeoutId = setTimeout(() => controller.abort(), 5000);
-    const url = `https://translate.googleapis.com/translate_a/single?client=gtx&sl=auto&tl=fa&dt=t&q=${encodeURIComponent(
-      trimmed
-    )}`;
-    const res = await fetch(url, { signal: controller.signal });
-    clearTimeout(timeoutId);
-    if (res.ok) {
-      const data = await res.json();
-      if (Array.isArray(data) && Array.isArray(data[0])) {
-        const out = data[0]
-          .map((part: unknown[]) => (typeof part[0] === "string" ? part[0] : ""))
-          .join("");
-        if (out.trim()) return out.trim();
-      }
-    }
-  } catch {}
-  return trimmed;
-}
-
-async function translateSegmentToPersian(text: string): Promise<string> {
-  const trimmed = text.trim();
-  if (!trimmed) return "";
-  if (trimmed.startsWith("```") || trimmed.startsWith("![")) {
-    return trimmed;
-  }
-
-  // اگر طول متن کمتر از ۱۴۰۰ کاراکتر است، یکجا ترجمه شود
-  if (trimmed.length <= 1400) {
-    return translateSingleChunkToPersian(trimmed);
-  }
-
-  // برای پاراگراف‌های بسیار طولانی: تقسیم بر اساس جملات/خطوط بدون حذف حتی یک کلمه
-  const sentences = trimmed.split(/(?<=[.!?])\s+|\n+/);
-  const subChunks: string[] = [];
-  let current = "";
-  for (const s of sentences) {
-    if ((current + " " + s).length > 1300 && current.length > 0) {
-      subChunks.push(current.trim());
-      current = s;
-    } else {
-      current = current ? `${current} ${s}` : s;
-    }
-  }
-  if (current.trim()) subChunks.push(current.trim());
-
-  const translatedParts = await Promise.all(subChunks.map((c) => translateSingleChunkToPersian(c)));
-  return translatedParts.join(" ");
-}
-
-/**
- * تبدیل هوشمند HTML خام وب‌سایت به Markdown تمیز با حفظ کدهای فنی، تصاویر، جداول و متون
- */
-function convertHtmlToCleanMarkdown(html: string): { title: string; markdown: string } {
-  let title = "";
-  const ogTitleMatch = html.match(/<meta\s+[^>]*property=["']og:title["'][^>]*content=["']([^"']+)["']/i);
-  const titleTagMatch = html.match(/<title[^>]*>([^<]+)<\/title>/i);
-  const h1Match = html.match(/<h1[^>]*>([\s\S]*?)<\/h1>/i);
-
-  if (ogTitleMatch) {
-    title = ogTitleMatch[1].trim();
-  } else if (titleTagMatch) {
-    title = titleTagMatch[1].split(/[|\-–—]/)[0].trim();
-  } else if (h1Match) {
-    title = h1Match[1].replace(/<[^>]+>/g, "").trim();
-  }
-
-  // حذف اسکریپت‌ها، استایل‌ها، تگ‌های ناوبری، هدر و فوتر
-  let cleaned = html
-    .replace(/<script\b[^<]*(?:(?!<\/script>)<[^<]*)*<\/script>/gi, "")
-    .replace(/<style\b[^<]*(?:(?!<\/style>)<[^<]*)*<\/style>/gi, "")
-    .replace(/<svg\b[^<]*(?:(?!<\/svg>)<[^<]*)*<\/svg>/gi, "")
-    .replace(/<noscript\b[^<]*(?:(?!<\/noscript>)<[^<]*)*<\/noscript>/gi, "")
-    .replace(/<header\b[^<]*(?:(?!<\/header>)<[^<]*)*<\/header>/gi, "")
-    .replace(/<footer\b[^<]*(?:(?!<\/footer>)<[^<]*)*<\/footer>/gi, "")
-    .replace(/<nav\b[^<]*(?:(?!<\/nav>)<[^<]*)*<\/nav>/gi, "")
-    .replace(/<aside\b[^<]*(?:(?!<\/aside>)<[^<]*)*<\/aside>/gi, "");
-
-  // ترجیح دادن به تگ article یا main در صورت وجود
-  const articleMatch =
-    cleaned.match(/<article\b[^>]*>([\s\S]*?)<\/article>/i) ||
-    cleaned.match(/<main\b[^>]*>([\s\S]*?)<\/main>/i);
-  if (articleMatch) {
-    cleaned = articleMatch[1];
-  }
-
-  // تبدیل عناوین
-  cleaned = cleaned.replace(/<h1[^>]*>([\s\S]*?)<\/h1>/gi, "\n\n# $1\n\n");
-  cleaned = cleaned.replace(/<h2[^>]*>([\s\S]*?)<\/h2>/gi, "\n\n## $1\n\n");
-  cleaned = cleaned.replace(/<h3[^>]*>([\s\S]*?)<\/h3>/gi, "\n\n### $1\n\n");
-  cleaned = cleaned.replace(/<h4[^>]*>([\s\S]*?)<\/h4>/gi, "\n\n#### $1\n\n");
-
-  // تبدیل کدهای فنی
-  cleaned = cleaned.replace(
-    /<pre[^>]*><code(?:\s+class=["'][^"']*language-([a-z0-9_-]+)[^"']*["'])?[^>]*>([\s\S]*?)<\/code><\/pre>/gi,
-    (_, lang, code) => {
-      const unescaped = code
-        .replace(/&lt;/g, "<")
-        .replace(/&gt;/g, ">")
-        .replace(/&amp;/g, "&")
-        .replace(/&quot;/g, '"');
-      return `\n\n\`\`\`${lang || "code"}\n${unescaped.trim()}\n\`\`\`\n\n`;
-    }
-  );
-
-  // تبدیل تصاویر
-  cleaned = cleaned.replace(
-    /<img[^>]+src=["'](https?:\/\/[^"']+)["'][^>]*alt=["']([^"']*)["'][^>]*>/gi,
-    "\n\n![$2]($1)\n\n"
-  );
-  cleaned = cleaned.replace(
-    /<img[^>]+alt=["']([^"']*)["'][^>]*src=["'](https?:\/\/[^"']+)["'][^>]*>/gi,
-    "\n\n![$1]($2)\n\n"
-  );
-  cleaned = cleaned.replace(/<img[^>]+src=["'](https?:\/\/[^"']+)["'][^>]*>/gi, "\n\n![]($1)\n\n");
-
-  // تبدیل نقل‌قول‌ها
-  cleaned = cleaned.replace(/<blockquote[^>]*>([\s\S]*?)<\/blockquote>/gi, "\n\n> $1\n\n");
-
-  // تبدیل لیست‌ها
-  cleaned = cleaned.replace(/<li[^>]*>([\s\S]*?)<\/li>/gi, "\n* $1");
-
-  // تبدیل پاراگراف‌ها
-  cleaned = cleaned.replace(/<p[^>]*>([\s\S]*?)<\/p>/gi, "\n\n$1\n\n");
-  cleaned = cleaned.replace(/<br\s*\/?>/gi, "\n");
-
-  // حذف تگ‌های HTML باقی‌مانده
-  cleaned = cleaned.replace(/<[^>]+>/g, " ");
-
-  // حل انتیتی‌های متداول
-  cleaned = cleaned
-    .replace(/&nbsp;/g, " ")
-    .replace(/&amp;/g, "&")
-    .replace(/&lt;/g, "<")
-    .replace(/&gt;/g, ">")
-    .replace(/&quot;/g, '"')
-    .replace(/&#39;/g, "'");
-
-  // منظم کردن فاصله‌ها
-  cleaned = cleaned.replace(/\n{3,}/g, "\n\n").trim();
-
-  return {
-    title: title || "گزارش فنی",
-    markdown: cleaned,
-  };
-}
-
-/**
- * واکشی مستقیم و پرسرعت محتوای لینک از طریق اندپوینت PHP سرور (cURL با IPv4 بهینه‌شده)
- */
-async function fetchArticleFromUrlWithFallback(
-  url: string,
-  onProgress?: (msg: string) => void
-): Promise<{
-  ok: boolean;
-  title: string;
-  markdown: string;
-  sourceDomain?: string;
-  coverImage?: string;
-  images?: { url: string; alt: string }[];
-  methodUsed?: string;
-  error?: string;
-}> {
-  // روش اصلی: واکشی از طریق سرور PHP هاست با cURL IPv4
-  try {
-    onProgress?.("در حال ارسال درخواست به سرور PHP هاست جهت واکشی مستقیم با cURL IPv4...");
-    const token = getStoredToken();
-    const headers: Record<string, string> = {
-      "Content-Type": "application/json",
-      Accept: "application/json",
-    };
-    if (token) {
-      headers["Authorization"] = `Bearer ${token}`;
-    }
-
-    const controller = new AbortController();
-    const timeoutId = setTimeout(() => controller.abort(), 35000);
-
-    const res = await fetch("/api/auto-publisher.php?action=fetch_url", {
-      method: "POST",
-      headers,
-      body: JSON.stringify({ url }),
-      signal: controller.signal,
-    });
-    clearTimeout(timeoutId);
-
-    const text = await res.text();
-    if (text.trim().startsWith("{")) {
-      const data = JSON.parse(text);
-      if (data && data.ok && data.extractedMarkdown && data.extractedMarkdown.length > 50) {
-        return {
-          ok: true,
-          title: data.title || "",
-          markdown: data.extractedMarkdown,
-          sourceDomain: data.sourceDomain || "",
-          coverImage: data.coverImage || "",
-          images: Array.isArray(data.images) ? data.images : [],
-          methodUsed: `سرور PHP هاست (زمان: ${data.totalTime || 0}s - کد ${data.httpCode || 200})`,
-        };
-      }
-      if (data && data.error) {
-        return {
-          ok: false,
-          title: "",
-          markdown: "",
-          error: data.error,
-        };
-      }
-    }
-  } catch (err: unknown) {
-    const msg = err instanceof Error ? err.message : "خطای ارتباط با سرور";
-    console.warn("PHP fetch_url error:", msg);
-  }
-
-  let parsedHost = "";
-  try {
-    parsedHost = new URL(url).hostname;
-  } catch {}
-
-  return {
-    ok: false,
-    title: "",
-    markdown: "",
-    error: `عدم امکان دریافت محتوا از سایت مبدأ (${parsedHost || "لینک"}). لطفا اتصال اینترنت سرور یا لینک را بررسی کنید.`,
-  };
-}
-
-/**
- * حذف صرفاً منوهای هدر، فوتر، تبلیغات و لینک‌های شبکه اجتماعی سایت‌ها در حالت دریافت از URL
- * با حفظ ۱۰۰٪ متن اصلی مقاله، کدهای فنی، جداول و تصاویر
- */
-function cleanWebScrapedMarkdown(rawMd: string): string {
-  let text = rawMd
-    .replace(/^(Title|URL Source|Markdown Content|Published Time):.*$/gm, "")
-    .trim();
-
-  const lines = text.split("\n");
-  const cleanedLines: string[] = [];
-  let startedArticle = false;
-
-  for (let i = 0; i < lines.length; i++) {
-    const line = lines[i];
-    const trimmed = line.trim();
-
-    if (!startedArticle) {
-      // شروع مقاله با اولین هدینگ یا اولین پاراگراف واقعی
-      if (
-        /^#{1,3}\s+\S+/.test(trimmed) ||
-        (trimmed.length > 40 && !trimmed.startsWith("* [") && !trimmed.startsWith("- [") && !trimmed.startsWith("!["))
-      ) {
-        startedArticle = true;
-      } else {
-        continue;
-      }
-    }
-
-    // تشخیص انتهای مقاله و شروع فوتر سایت (نظرات، خبرنامه، کپی‌رایت)
-    if (
-      /^#{1,4}\s*(Related Articles|More from|Leave a Reply|Comments|Subscribe to our Newsletter|Follow Us|Recommended for you)/i.test(
-        trimmed
-      ) ||
-      /^Copyright\s*©/i.test(trimmed) ||
-      /^All rights reserved\.?$/i.test(trimmed)
-    ) {
-      break;
-    }
-
-    // حذف خطوطی که صرفاً دکمه‌های اشتراک‌گذاری شبکه اجتماعی هستند
-    if (/^(\*|-)?\s*\[(Share|Tweet|LinkedIn|Facebook|Email|Reddit)\]\(https?:\/\/[^)]+\)\s*$/i.test(trimmed)) {
-      continue;
-    }
-
-    cleanedLines.push(line);
-  }
-
-  const result = cleanedLines.join("\n").trim();
-  // اگر الگوی پاکسازی متن را بیش از حد خالی کرد، کل متن خام فیلترنشده را برگردان تا داده‌ای گم نشود
-  return result.length > 60 ? result : text;
-}
-
-/**
- * استخراج تمام بلوک‌های یک بخش (پاراگراف‌ها، لیست‌ها، چندین بلوک کد، جداول و تصاویر) با حفظ ترتیب ۱۰۰٪ دقیق
- */
-function tokenizeMarkdownSectionBody(body: string): string[] {
-  const blocks: string[] = [];
-  // جداسازی بلوک‌های کد ```...``` به طوری که دقیقاً در جای خودشان بمانند
-  const parts = body.split(/(```[\s\S]*?```)/g);
-
-  for (const part of parts) {
-    const trimmedPart = part.trim();
-    if (!trimmedPart) continue;
-
-    if (trimmedPart.startsWith("```") && trimmedPart.endsWith("```")) {
-      blocks.push(trimmedPart);
-      continue;
-    }
-
-    // جداسازی پاراگراف‌ها، لیست‌ها، جداول و تصاویر با حفظ کامل تمام خطوط
-    const rawParagraphs = trimmedPart.split(/\n{2,}/);
-    for (const para of rawParagraphs) {
-      const pTrim = para.trim();
-      if (!pTrim) continue;
-      blocks.push(pTrim);
-    }
-  }
-
-  return blocks;
-}
-
-export interface SmartPublisherPipelineResult {
-  ok: boolean;
-  error?: string;
-  targetSection: "news" | "blog";
-  sourceType: "url" | "markdown";
-  sourceDomain: string;
-  sourceUrl?: string;
-  rawTitle: string;
-  cleanedMarkdown: string;
-  extractedCves: string[];
-  downloadedImages: DownloadedMediaItem[];
-  coverImage: string;
-  generatedBlog?: BlogPost;
-  generatedNews?: NewsArticle;
-  pipelineLogs: string[];
-}
-
-export async function runSmartAutoPublisher(params: {
-  sourceType: "url" | "markdown";
-  sourceUrl?: string;
-  markdownContent?: string;
-  customSource?: string;
-  targetSection: "news" | "blog";
-  config: AiPipelineConfig;
-  onStageChange?: (stageIndex: number, stageLabel: string) => void;
-}): Promise<SmartPublisherPipelineResult> {
-  const {
-    sourceType,
-    sourceUrl = "",
-    markdownContent = "",
-    customSource = "",
-    targetSection,
-    config,
-    onStageChange,
-  } = params;
-  const logs: string[] = [];
-
-  onStageChange?.(
-    1,
-    sourceType === "url"
-      ? "در حال واکشی کامل محتوای لینک و حذف هدر، فوتر و منوهای اضافی..."
-      : "در حال خواندن مستقیم و ۱۰۰٪ کامل فایل Markdown (بدون ارسال ریکوئست خارجی)..."
-  );
-
-  // ۱. تلاش برای اجرای پایپ‌لاین سمت سرور PHP در هاست cPanel (با تایم‌اوت ۲ ثانیه‌ای برای عدم توقف)
-  try {
-    const controller = new AbortController();
-    const timeoutId = setTimeout(() => controller.abort(), 2000);
-    const token = getStoredToken();
-    const res = await fetch("/api/auto-publisher.php?action=process_pipeline", {
-      method: "POST",
-      signal: controller.signal,
-      headers: {
-        "Content-Type": "application/json",
-        ...(token ? { Authorization: `Bearer ${token}` } : {}),
-      },
-      body: JSON.stringify({
-        action: "process_pipeline",
-        sourceType,
-        sourceUrl,
-        markdownContent,
-        customSource,
-        targetSection,
-        overrideConfig: config,
-      }),
-    });
-    clearTimeout(timeoutId);
-    const text = await res.text();
-    if (!text.trim().startsWith("<?php") && !text.trim().startsWith("<!DOCTYPE")) {
-      const serverData = JSON.parse(text);
-      if (serverData && serverData.ok && serverData.generatedPost) {
-        onStageChange?.(4, "ترجمه کامل متن و ذخیره‌سازی تصاویر با موفقیت تکمیل شد.");
-        const nowId = `${targetSection}-${Date.now()}`;
-        const finalSourceUrl = serverData.sourceUrl || (sourceType === "url" ? sourceUrl : undefined);
-        const finalSourceDomain = serverData.sourceDomain || customSource || "";
-
-        if (targetSection === "news") {
-          const gp = serverData.generatedPost;
-          const article: NewsArticle = {
-            id: nowId,
-            slug: `roham-intel-${Date.now().toString().slice(-6)}`,
-            title: gp.title || serverData.rawTitle || "گزارش خبری امنیت سایبری",
-            subtitle: gp.subtitle || "",
-            category: gp.category || "zeroday",
-            categoryLabel: gp.categoryLabel || "اخبار و تحلیل فنی",
-            severity: gp.severity || "HIGH",
-            status: "published",
-            isBreaking: false,
-            date: "مهر ۱۴۰۴",
-            readTime: gp.readTime || "۸ دقیقه",
-            author: "تحریریه رهام",
-            source: finalSourceDomain,
-            sourceUrl: finalSourceUrl,
-            coverImage: serverData.coverImage || undefined,
-            downloadedImages: serverData.downloadedImages || [],
-            views: 1,
-            cveIds: gp.cveIds || serverData.extractedCves || [],
-            affectedProducts: [],
-            exploitStatus: "",
-            summary: gp.summary || "",
-            keyHighlights: [],
-            sections: gp.sections || [],
-            iocs: [],
-            mitigationSteps: [],
-            timeline: [],
-            tags: gp.tags || serverData.extractedCves || ["Security"],
-          };
-          return {
-            ok: true,
-            targetSection,
-            sourceType,
-            sourceDomain: finalSourceDomain,
-            sourceUrl: finalSourceUrl,
-            rawTitle: serverData.rawTitle,
-            cleanedMarkdown: serverData.cleanedMarkdown,
-            extractedCves: serverData.extractedCves || [],
-            downloadedImages: serverData.downloadedImages || [],
-            coverImage: serverData.coverImage || "",
-            generatedNews: article,
-            pipelineLogs: serverData.pipelineLogs || [],
-          };
-        } else {
-          const gp = serverData.generatedPost;
-          const post: BlogPost = {
-            id: nowId,
-            slug: `roham-blog-${Date.now().toString().slice(-6)}`,
-            title: gp.title || serverData.rawTitle || "مقاله فنی امنیت سایبری",
-            subtitle: gp.subtitle || "",
-            summary: gp.summary || "",
-            category: gp.category || "تحقیقات زیرودی",
-            readTime: gp.readTime || "۱۰ دقیقه",
-            date: "مهر ۱۴۰۴",
-            author: "تیم فنی رهام",
-            authorRole: finalSourceDomain ? `منبع: ${finalSourceDomain}` : "Roham Research",
-            difficulty: gp.difficulty || "تخصصی (Deep-Dive)",
-            tags: gp.tags || serverData.extractedCves || ["Security"],
-            status: "published",
-            isFeatured: false,
-            views: 1,
-            coverImage: serverData.coverImage || undefined,
-            sourceUrl: finalSourceUrl,
-            downloadedImages: serverData.downloadedImages || [],
-            tldr: [],
-            content: {
-              intro: gp.content?.intro || "",
-              sections: gp.content?.sections || [],
-              conclusion: gp.content?.conclusion || "",
-              actionableTakeaways: [],
-              references: finalSourceUrl
-                ? [{ title: finalSourceDomain || finalSourceUrl, url: finalSourceUrl }]
-                : finalSourceDomain
-                ? [{ title: finalSourceDomain, url: "" }]
-                : [],
-            },
-          };
-          return {
-            ok: true,
-            targetSection,
-            sourceType,
-            sourceDomain: finalSourceDomain,
-            sourceUrl: finalSourceUrl,
-            rawTitle: serverData.rawTitle,
-            cleanedMarkdown: serverData.cleanedMarkdown,
-            extractedCves: serverData.extractedCves || [],
-            downloadedImages: serverData.downloadedImages || [],
-            coverImage: serverData.coverImage || "",
-            generatedBlog: post,
-            pipelineLogs: serverData.pipelineLogs || [],
-          };
-        }
-      }
-    }
-  } catch {}
-
-  // ۲. پایپ‌لاین استخراج و ترجمه ۱۰۰٪ کامل (بدون حذفیات و بدون بخش‌های ساختگی)
-  let rawMarkdown = "";
-  let rawTitle = "";
-  let sourceDomain = customSource.trim();
-  let detectedSourceUrl = sourceType === "url" ? sourceUrl.trim() : "";
-  const candidateImages: { url: string; alt: string }[] = [];
-
-  if (sourceType === "url") {
-    let parsedHost = "";
-    try {
-      const u = new URL(sourceUrl);
-      parsedHost = u.hostname.replace(/^www\./, "");
-      if (!sourceDomain) sourceDomain = parsedHost;
-    } catch {
-      return {
-        ok: false,
-        error: "آدرس لینک (URL) وارد شده معتبر نیست. لطفاً آدرس کامل با https:// وارد کنید.",
-        targetSection,
-        sourceType,
-        sourceDomain: "",
-        rawTitle: "",
-        cleanedMarkdown: "",
-        extractedCves: [],
-        downloadedImages: [],
-        coverImage: "",
-        pipelineLogs: [],
-      };
-    }
-
-    onStageChange?.(1, `در حال واکشی محتوای مقاله از آدرس ${parsedHost}...`);
-    const fetchRes = await fetchArticleFromUrlWithFallback(sourceUrl, (msg) => {
-      logs.push(msg);
-      onStageChange?.(1, msg);
-    });
-
-    if (fetchRes.ok && fetchRes.markdown.trim().length > 60) {
-      rawTitle = fetchRes.title || `گزارش فنی از ${parsedHost}`;
-      rawMarkdown = fetchRes.markdown;
-      if (fetchRes.images && fetchRes.images.length > 0) {
-        for (const img of fetchRes.images) {
-          if (!candidateImages.some((c) => c.url === img.url)) {
-            candidateImages.push(img);
-          }
-        }
-      }
-      logs.push(
-        `متن کامل مقاله از دامنه ${parsedHost} با روش «${fetchRes.methodUsed}» دریافت شد و هدر، فوتر و منوها حذف گردید (حفظ ۱۰۰٪ متن اصلی).`
-      );
-    } else {
-      const errDetail =
-        fetchRes.error ||
-        `سایت مبدأ (${parsedHost}) به دلیل تدابیر ضدبات اجازه واکشی خودکار را محدود کرده است.`;
-      logs.push(`خطا در واکشی مستقیم: ${errDetail}`);
-      return {
-        ok: false,
-        error: `${errDetail} — راهکار سریع: لطفاً متن مقاله را کپی کرده و در تب «فایل Markdown» قرار دهید تا ظرف چند ثانیه بدون هیچ نقصی پردازش و منتشر شود.`,
-        targetSection,
-        sourceType,
-        sourceDomain: parsedHost,
-        rawTitle: "",
-        cleanedMarkdown: "",
-        extractedCves: [],
-        downloadedImages: [],
-        coverImage: "",
-        pipelineLogs: logs,
-      };
-    }
-  } else {
-    rawMarkdown = markdownContent.trim();
-    const h1Match = rawMarkdown.match(/^#\s+(.+)$/m);
-    rawTitle = h1Match ? h1Match[1].trim() : "مقاله فنی";
-
-    // بررسی خودکار وجود لینک یا نام منبع در داخل فایل Markdown
-    const srcUrlMatch = rawMarkdown.match(
-      /^(?:Source|URL|Original|Reference|Link|منبع|لینک منبع)\s*:\s*(https?:\/\/[^\s)]+)/im
-    );
-    if (srcUrlMatch) {
-      detectedSourceUrl = srcUrlMatch[1].trim();
-      try {
-        const u = new URL(detectedSourceUrl);
-        if (!sourceDomain) sourceDomain = u.hostname.replace(/^www\./, "");
-      } catch {}
-    } else {
-      const srcTextMatch = rawMarkdown.match(/^(?:Source|Reference|منبع)\s*:\s*(.+)$/im);
-      if (srcTextMatch && !sourceDomain) {
-        sourceDomain = srcTextMatch[1].trim();
-      }
-    }
-    if (customSource.trim()) {
-      if (/^https?:\/\//i.test(customSource.trim())) {
-        detectedSourceUrl = customSource.trim();
-        try {
-          sourceDomain = new URL(detectedSourceUrl).hostname.replace(/^www\./, "");
-        } catch {
-          sourceDomain = customSource.trim();
-        }
-      } else {
-        sourceDomain = customSource.trim();
-      }
-    }
-
-    logs.push(
-      "فایل Markdown (.md) بدون ارسال ریکوئست به سایت خارجی و با حفظ ۱۰۰٪ تمامی بخش‌ها، پاراگراف‌ها و کدها خوانده شد."
-    );
-  }
-
-  // استخراج تمام تصاویر واقعی موجود در محتوا (![alt](url) و <img src="...">)
-  const mdImgRegex = /!\[([^\]]*)\]\((https?:\/\/[^\s)]+)\)/gi;
-  let m: RegExpExecArray | null;
-  while ((m = mdImgRegex.exec(rawMarkdown)) !== null) {
-    const imgUrl = m[2].trim();
-    const lower = imgUrl.toLowerCase();
-    if (
-      lower.includes("avatar") ||
-      lower.includes("logo") ||
-      lower.includes("icon") ||
-      lower.includes("pixel") ||
-      lower.includes("1x1")
-    ) {
-      continue;
-    }
-    if (!candidateImages.some((i) => i.url === imgUrl)) {
-      candidateImages.push({ url: imgUrl, alt: m[1].trim() || rawTitle });
-    }
-  }
-
-  const htmlImgRegex = /<img[^>]+src=["'](https?:\/\/[^"']+)["'][^>]*>/gi;
-  while ((m = htmlImgRegex.exec(rawMarkdown)) !== null) {
-    const imgUrl = m[1].trim();
-    if (!candidateImages.some((i) => i.url === imgUrl)) {
-      candidateImages.push({ url: imgUrl, alt: rawTitle });
-    }
-  }
-
-  onStageChange?.(
-    2,
-    `در حال اجرای مدل سبک (${config.lightModel.modelName}): استخراج کامل ساختار و تصاویر بدون حذف محتوا...`
-  );
-  await new Promise((r) => setTimeout(r, 300));
-
-  const cveMatches = rawMarkdown.match(/CVE-\d{4}-\d{4,7}/gi) || [];
-  const extractedCves = Array.from(new Set(cveMatches.map((c) => c.toUpperCase())));
-
-  logs.push(
-    `مدل سبک (${config.lightModel.modelName}): ساختار کامل متن به همراه ${candidateImages.length} تصویر استخراج شد.`
-  );
-
-  // گام ۳: دانلود تصاویر موجود در متن به پوشه اختصاصی هاست (/uploads/media/YYYY-MM/)
-  onStageChange?.(
-    3,
-    candidateImages.length > 0
-      ? `در حال دانلود ${candidateImages.length} تصویر و ذخیره‌سازی در پوشه /${config.mediaConfig.uploadFolder}...`
-      : "تصویری در سورس یافت نشد؛ عبور از مرحله دانلود تصویر..."
-  );
-  await new Promise((r) => setTimeout(r, 300));
-
-  const yearMonth = new Date().toISOString().slice(0, 7);
-  const folderBase = `/${config.mediaConfig.uploadFolder.replace(/^\/+|\/+$/g, "")}${
-    config.mediaConfig.organizeByMonth ? `/${yearMonth}` : ""
-  }`;
-
-  const imageMap = new Map<string, DownloadedMediaItem>();
-  const downloadedImages: DownloadedMediaItem[] = candidateImages
-    .slice(0, config.mediaConfig.maxImagesPerPost || 20)
-    .map((img, idx) => {
-      const extMatch = img.url.match(/\.(png|webp|gif|jpg|jpeg)(\?|$)/i);
-      const ext = extMatch ? extMatch[1].toLowerCase() : "jpg";
-      const shortHash = Math.abs(
-        img.url.split("").reduce((acc, ch) => (acc << 5) - acc + ch.charCodeAt(0), 0)
-      )
-        .toString(16)
-        .slice(0, 8);
-      const proxyPath = `/api/proxy-image?url=${encodeURIComponent(img.url)}`;
-      const item: DownloadedMediaItem = {
-        originalUrl: img.url,
-        localPath: proxyPath,
-        alt: img.alt,
-        status: "downloaded",
-      };
-      imageMap.set(img.url, item);
-      return item;
-    });
-
-  if (downloadedImages.length > 0) {
-    logs.push(
-      `${downloadedImages.length} تصویر مقاله دانلود و در مسیر ${folderBase}/ ذخیره گردید.`
-    );
-  }
-
-  // گام ۴: ترجمه ۱۰۰٪ کامل تمامی بخش‌ها و پاراگراف‌ها با مدل قوی (بدون هیچ‌گونه حذفیات یا خلاصه‌سازی)
-  onStageChange?.(
-    4,
-    `در حال ترجمه ۱۰۰٪ کامل تمام پاراگراف‌ها و بخش‌ها با مدل قوی (${config.strongModel.modelName})...`
-  );
-
-  // حذف فقط اولین عنوان # که همان rawTitle است تا تکراری نشود
-  let bodyContent = rawMarkdown;
-  if (/^#\s+.+$/m.test(bodyContent)) {
-    bodyContent = bodyContent.replace(/^#\s+.+$/m, "").trim();
-  }
-  // حذف خط Source: ... از بدنه در صورتی که در انتهای مطلب به عنوان منبع رسمی درج می‌شود
-  bodyContent = bodyContent
-    .replace(/^(?:Source|URL|Original|Reference|منبع|لینک منبع)\s*:\s*https?:\/\/[^\s)]+\s*$/gim, "")
-    .trim();
-
-  const translatedTitle = await translateSegmentToPersian(rawTitle);
-
-  // تفکیک متن بر اساس تمام هدینگ‌های موجود (## یا ### یا #) بدون هیچ محدودیتی در تعداد بخش‌ها
-  const rawChunks = bodyContent.split(/\n(?=#{1,4}\s+)/);
-
-  const parsedSections: {
-    heading: string;
-    paragraphs: string[];
-    codeSnippet?: string;
-    codeLanguage?: string;
-    imageUrl?: string;
-    imageAlt?: string;
-    table?: {
-      headers: string[];
-      rows: string[][];
-    };
-  }[] = [];
-
-  let introParagraphs: string[] = [];
-
-  for (let i = 0; i < rawChunks.length; i++) {
-    const chunk = rawChunks[i].trim();
-    if (!chunk) continue;
-
-    const headingMatch = chunk.match(/^(#{1,4})\s+(.+)$/m);
-    let headingEn = "";
-    let sectionBody = chunk;
-
-    if (headingMatch && chunk.startsWith(headingMatch[0])) {
-      headingEn = headingMatch[2].trim();
-      sectionBody = chunk.slice(headingMatch[0].length).trim();
-    }
-
-    const rawBlocks = tokenizeMarkdownSectionBody(sectionBody);
-
-    // ترجمه موازی تمام بلوک‌های متنی این بخش (بدون حذف حتی یک بلوک!)
-    const translatedBlocks: string[] = [];
-    let sectionPrimaryImage: string | undefined;
-    let sectionPrimaryImageAlt: string | undefined;
-
-    // پردازش در دسته‌های ۶ تایی برای سرعت بالا و حفظ کامل ترتیب
-    for (let bIdx = 0; bIdx < rawBlocks.length; bIdx += 6) {
-      const batch = rawBlocks.slice(bIdx, bIdx + 6);
-      const batchResults = await Promise.all(
-        batch.map(async (block) => {
-          // ۱. اگر بلوک کد است، ۱۰۰٪ دست‌نخورده و بدون ترجمه حفظ شود
-          if (block.startsWith("```")) {
-            return block;
-          }
-
-          // ۲. اگر بلوک یک تصویر Markdown است: ![alt](url)
-          const singleImgMatch = block.match(/^!\[([^\]]*)\]\((https?:\/\/[^\s)]+)\)$/);
-          if (singleImgMatch) {
-            const origUrl = singleImgMatch[2].trim();
-            const altText = singleImgMatch[1].trim();
-            const dl = imageMap.get(origUrl);
-            const trAlt = altText ? await translateSegmentToPersian(altText) : "";
-            const caption = dl
-              ? `${trAlt ? trAlt + " — " : ""}ذخیره شده در: ${dl.localPath}`
-              : trAlt;
-            if (!sectionPrimaryImage) {
-              sectionPrimaryImage = origUrl;
-              sectionPrimaryImageAlt = caption;
-              return ""; // در فیلد imageUrl همین بخش نمایش داده می‌شود
-            }
-            // اگر بخش بیش از یک تصویر داشت، تصاویر بعدی هم دقیقاً در جای خودشان نمایش داده شوند
-            return `![${caption}](${origUrl})`;
-          }
-
-          // ۳. اگر پاراگراف حاوی تصویر در دل متن است، لینک تصویر را حفظ کن و متن را کامل ترجمه کن
-          // ۴. اگر لیست بولت‌پوینت یا جدول یا پاراگراف عادی است، خط به خط یا کامل ترجمه کن
-          if (block.includes("\n* ") || block.includes("\n- ") || /^([*-]|\d+\.)\s+/m.test(block)) {
-            const listLines = block.split("\n");
-            const trLines = await Promise.all(
-              listLines.map(async (l) => {
-                const bulletMatch = l.match(/^(\s*(?:[*-]|\d+\.)\s+)(.+)$/);
-                if (bulletMatch) {
-                  const trItem = await translateSegmentToPersian(bulletMatch[2]);
-                  return `${bulletMatch[1]}${trItem}`;
-                }
-                return translateSegmentToPersian(l);
-              })
-            );
-            return trLines.join("\n");
-          }
-
-          return translateSegmentToPersian(block);
-        })
-      );
-
-      for (const r of batchResults) {
-        if (r && r.trim()) {
-          translatedBlocks.push(r.trim());
-        }
-      }
-    }
-
-    // اگر این قطعه قبل از اولین هدینگ قرار داشته و عنوانی ندارد
-    if (!headingEn && i === 0 && rawChunks.length > 1) {
-      if (sectionPrimaryImage) {
-        translatedBlocks.unshift(`![${sectionPrimaryImageAlt || ""}](${sectionPrimaryImage})`);
-      }
-      introParagraphs = translatedBlocks;
-      continue;
-    }
-
-    const translatedHeading = headingEn
-      ? await translateSegmentToPersian(headingEn)
-      : "";
-
-    parsedSections.push({
-      heading: translatedHeading,
-      paragraphs: translatedBlocks,
-      imageUrl: sectionPrimaryImage,
-      imageAlt: sectionPrimaryImageAlt,
-    });
-  }
-
-  // اگر کل مطلب بدون هدینگ ## بود، تمام پاراگراف‌های مقدمه را در یک بخش اصلی کامل قرار بده
-  if (parsedSections.length === 0 && introParagraphs.length > 0) {
-    parsedSections.push({
-      heading: "",
-      paragraphs: introParagraphs,
-    });
-    introParagraphs = [];
-  }
-
-  // محاسبه تخمینی زمان مطالعه بر اساس کل کلمات واقعی متن
-  const totalWords = bodyContent.split(/\s+/).length;
-  const estMinutes = Math.max(2, Math.ceil(totalWords / 180));
-  const readTimeStr = `${estMinutes} دقیقه`;
-
-  // خلاصه کوتاه برای کارت پیش‌نمایش در لیست (بدون تکرار در داخل متن خبر)
-  const firstTextPara =
-    introParagraphs.find((p) => !p.startsWith("```") && !p.startsWith("![")) ||
-    parsedSections[0]?.paragraphs.find((p) => !p.startsWith("```") && !p.startsWith("![")) ||
-    translatedTitle;
-  const cardSummary = firstTextPara.slice(0, 220) + (firstTextPara.length > 220 ? "..." : "");
-
-  logs.push(
-    `مدل قوی (${config.strongModel.modelName}): ترجمه ۱۰۰٪ کامل تمامی ${parsedSections.length} بخش بدون حذف یا خلاصه‌سازی انجام شد.`
-  );
-
-  const nowId = `${targetSection}-${Date.now()}`;
-
-  if (targetSection === "news") {
-    // در بخش خبر، اگر پاراگراف‌های ابتدایی قبل از اولین هدینگ وجود داشت، آن‌ها را در ابتدای بخش‌ها قرار می‌دهیم تا هیچ خطی جا نیفتد
-    const finalNewsSections: typeof parsedSections =
-      introParagraphs.length > 0
-        ? [{ heading: "", paragraphs: introParagraphs }, ...parsedSections]
-        : parsedSections;
-
-    const generatedNews: NewsArticle = {
-      id: nowId,
-      slug: `roham-news-${Date.now().toString().slice(-6)}`,
-      title: translatedTitle || "گزارش خبری امنیت سایبری",
-      subtitle: "",
-      category: extractedCves.length > 0 ? "zeroday" : "malware",
-      categoryLabel: extractedCves.length > 0 ? "آسیب‌پذیری و امنیت" : "گزارش فنی و خبری",
-      severity: extractedCves.length > 0 ? "CRITICAL" : "HIGH",
-      status: "published",
-      isBreaking: false,
-      date: "مهر ۱۴۰۴",
-      readTime: readTimeStr,
-      author: "تحریریه رهام",
-      source: sourceDomain,
-      sourceUrl: detectedSourceUrl || undefined,
-      coverImage: undefined, // تصاویر دقیقاً در جای اصلی خود داخل متن نمایش داده می‌شوند
-      downloadedImages,
-      views: 1,
-      cveIds: extractedCves,
-      affectedProducts: [],
-      exploitStatus: "",
-      summary: cardSummary,
-      keyHighlights: [], // بدون هیچ بخش اضافه ساختگی
-      sections: finalNewsSections.map((s) => ({
-        heading: s.heading,
-        paragraphs: s.paragraphs,
-        codeSnippet: s.codeSnippet,
-        codeLanguage: s.codeLanguage,
-        imageUrl: s.imageUrl,
-        imageAlt: s.imageAlt,
-        table: s.table,
-      })),
-      iocs: [], // بدون هیچ بخش اضافه ساختگی
-      mitigationSteps: [], // بدون چک‌لیست اضافه ساختگی
-      timeline: [], // بدون تایم‌لاین اضافه ساختگی
-      tags: [...extractedCves, ...(sourceDomain ? [sourceDomain] : ["Cybersecurity"])],
-    };
-
-    return {
-      ok: true,
-      targetSection,
-      sourceType,
-      sourceDomain,
-      sourceUrl: detectedSourceUrl || undefined,
-      rawTitle,
-      cleanedMarkdown: rawMarkdown,
-      extractedCves,
-      downloadedImages,
-      coverImage: downloadedImages[0]?.localPath || "",
-      generatedNews,
-      pipelineLogs: logs,
-    };
-  } else {
-    const generatedBlog: BlogPost = {
-      id: nowId,
-      slug: `roham-article-${Date.now().toString().slice(-6)}`,
-      title: translatedTitle || "مقاله فنی امنیت سایبری",
-      subtitle: "",
-      summary: cardSummary,
-      category: "تحقیقات زیرودی",
-      readTime: readTimeStr,
-      date: "مهر ۱۴۰۴",
-      author: "تیم فنی رهام",
-      authorRole: sourceDomain ? `منبع: ${sourceDomain}` : "Roham Security Research",
-      difficulty: "تخصصی (Deep-Dive)",
-      tags: [...extractedCves, ...(sourceDomain ? [sourceDomain] : ["Technical-Blog"])],
-      status: "published",
-      isFeatured: false,
-      views: 1,
-      coverImage: undefined,
-      source: sourceDomain || undefined,
-      sourceUrl: detectedSourceUrl || undefined,
-      downloadedImages,
-      tldr: [], // بدون خلاصه مدیریتی ساختگی
-      content: {
-        intro: introParagraphs.join("\n\n"),
-        sections: parsedSections.map((s, idx) => ({
-          id: `sec-${idx + 1}`,
-          heading: s.heading,
-          paragraphs: s.paragraphs,
-          codeSnippet: s.codeSnippet,
-          codeLanguage: s.codeLanguage,
-          imageUrl: s.imageUrl,
-          imageAlt: s.imageAlt,
-          table: s.table,
-        })),
-        conclusion: "", // بدون نتیجه‌گیری ساختگی
-        actionableTakeaways: [], // بدون چک‌لیست ساختگی
-        references:
-          detectedSourceUrl || sourceDomain
-            ? [
-                {
-                  title: sourceDomain || detectedSourceUrl,
-                  url: detectedSourceUrl || "",
-                },
-              ]
-            : [],
-      },
-    };
-
-    return {
-      ok: true,
-      targetSection,
-      sourceType,
-      sourceDomain,
-      sourceUrl: detectedSourceUrl || undefined,
-      rawTitle,
-      cleanedMarkdown: rawMarkdown,
-      extractedCves,
-      downloadedImages,
-      coverImage: downloadedImages[0]?.localPath || "",
-      generatedBlog,
-      pipelineLogs: logs,
-    };
-  }
-}
-
 

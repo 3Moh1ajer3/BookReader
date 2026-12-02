@@ -1,0 +1,180 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "type": "object",
+  "required": [
+    "books"
+  ],
+  "properties": {
+    "books": {
+      "type": "array",
+      "items": {
+        "$ref": "#/$defs/book"
+      }
+    }
+  },
+  "$defs": {
+    "chapter": {
+      "type": "object",
+      "required": [
+        "file",
+        "title",
+        "pages"
+      ],
+      "properties": {
+        "id": {
+          "type": "string"
+        },
+        "canonicalId": {
+          "type": "string"
+        },
+        "file": {
+          "type": "string",
+          "pattern": "^[a-zA-Z0-9_-]+$"
+        },
+        "title": {
+          "type": "string"
+        },
+        "titleFa": {
+          "type": "string"
+        },
+        "pages": {
+          "type": "array",
+          "minItems": 2,
+          "maxItems": 2,
+          "items": {
+            "type": "integer",
+            "minimum": 1
+          }
+        }
+      }
+    },
+    "output": {
+      "type": "object",
+      "required": [
+        "chapterDir",
+        "indexFile",
+        "exportName",
+        "book"
+      ],
+      "properties": {
+        "chapterDir": {
+          "type": "string"
+        },
+        "indexFile": {
+          "type": "string"
+        },
+        "tmpDir": {
+          "type": "string"
+        },
+        "exportName": {
+          "type": "string",
+          "pattern": "^[A-Z_][A-Z0-9_]*$"
+        },
+        "book": {
+          "type": "object",
+          "required": [
+            "id",
+            "title",
+            "author",
+            "description",
+            "language",
+            "coverGradient"
+          ],
+          "properties": {
+            "id": {
+              "type": "string"
+            },
+            "title": {
+              "type": "string"
+            },
+            "language": {
+              "enum": [
+                "en",
+                "fa",
+                "mixed"
+              ]
+            },
+            "workId": {
+              "type": "string"
+            },
+            "editionLabel": {
+              "type": "string"
+            },
+            "podcastBookId": {
+              "type": "string"
+            }
+          }
+        }
+      }
+    },
+    "book": {
+      "type": "object",
+      "required": [
+        "id",
+        "pdfPath",
+        "source",
+        "output"
+      ],
+      "properties": {
+        "id": {
+          "type": "string",
+          "pattern": "^[a-z0-9]+(?:-[a-z0-9]+)*$"
+        },
+        "pdfPath": {
+          "type": "string"
+        },
+        "source": {
+          "type": "object",
+          "required": [
+            "chapters"
+          ],
+          "properties": {
+            "profile": {
+              "enum": [
+                "legacy",
+                "generic"
+              ]
+            },
+            "mode": {
+              "enum": [
+                "text",
+                "facsimile"
+              ]
+            },
+            "renderScale": {
+              "type": "number",
+              "minimum": 0.5,
+              "maximum": 3
+            },
+            "extractImages": {
+              "type": "boolean",
+              "description": "Extract embedded and captioned vector figures into the text edition."
+            },
+            "omitTextPages": {
+              "type": "array",
+              "description": "PDF page numbers whose text should be omitted while extracted illustrations remain available.",
+              "items": {
+                "type": "integer",
+                "minimum": 1
+              },
+              "uniqueItems": true
+            },
+            "chapters": {
+              "type": "array",
+              "minItems": 1,
+              "items": {
+                "$ref": "#/$defs/chapter"
+              }
+            }
+          }
+        },
+        "output": {
+          "$ref": "#/$defs/output"
+        },
+        "translation": {
+          "$ref": "#/$defs/output"
+        }
+      }
+    }
+  }
+}

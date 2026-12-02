@@ -1,15 +1,140 @@
-# راهنمای جامع اتصال هوش مصنوعی و انتشار محتوا در پرتال امنیت سایبری رهام
-## Roham AI Content Ingestion & Auto-Posting REST API Specification (v2.0)
+# راهنمای خط لوله محتوا و API عامل‌های رهام
+## Roham Content Pipeline API (v3.0)
 
-این مستند مشخصات فنی و استانداردهای جدید انتشار خودکار محتوا (مقالات تخصصی وبلاگ و هشدارهای رادار تهدیدات امنیتی) را برای **ایجنت‌های هوش مصنوعی (ChatGPT, Claude, Gemini, DeepSeek)**، بات‌های تلگرام/گیت‌هاب، اسکریپت‌های پایتون و سیستم‌های خودکار Ingestion تشریح می‌کند.
+این API یک خط لولهٔ قابل مشاهده و مرحله‌ای برای استخراج مقاله، آرشیو تصویر، ترجمهٔ کامل فارسی و ساخت پیش‌نویس فراهم می‌کند. خبر و بلاگ در پایان همچنان با قرارداد پایدار `content.php` و `action: upsert_content` ذخیره می‌شوند.
+
+## استفاده در پنل مدیریت
+
+1. سرویس، شناسه مدل و کلید مدل را در «تنظیمات اتصال» ثبت کنید.
+2. لینک مقاله یا Markdown را بدهید و «ساخت پیش‌نویس» را بزنید.
+3. پنل دریافت و استخراج منبع، ذخیرهٔ تک‌تک تصاویر و ترجمهٔ شماره‌دار بخش‌ها را نمایش می‌دهد. بخش‌های کد با PHP حفظ می‌شوند و به مدل فرستاده نمی‌شوند.
+4. متن و تصاویر محلی را بازبینی کنید؛ ذخیرهٔ پیش‌نویس و انتشار دو عمل جدا هستند.
+
+## قرارداد عامل‌ها
+
+درخواست‌ها به `POST /api/auto-publisher.php` با `Content-Type: application/json` و `X-API-KEY: <ROHAM_AI_POSTING_KEY>` فرستاده می‌شوند. این کلید فقط برای اکشن‌های خط لولهٔ زیر پذیرفته می‌شود؛ خواندن و تغییر تنظیمات مدل فقط با نشست مدیر ممکن است. همان کلید برای ثبت نهایی محتوا در `POST /api/content.php` نیز قابل استفاده است.
+
+هر مرحله یک درخواست مستقل است. سرور worker یا صف پس‌زمینه ندارد و UI/Agent مرحلهٔ بعد را پس از پاسخ مرحلهٔ قبلی اجرا می‌کند؛ بنابراین پیشرفت نمایش‌داده‌شده از کار واقعی می‌آید و هر خطا به همان مرحله نسبت داده می‌شود.
+
+### ۱. آماده‌سازی منبع — `prepare_source`
+
+برای لینک عمومی:
+
+```json
+{"action":"prepare_source","type":"news","sourceType":"url","sourceUrl":"https://example.com/report"}
+```
+
+برای Markdown یا فایل `.md`:
+
+```json
+{"action":"prepare_source","type":"blog","sourceType":"markdown","markdownContent":"# Report\n\nFull source text...","sourceBaseUrl":"https://example.com/reports/"}
+```
+
+`sourceBaseUrl` اختیاری است و برای resolve کردن آدرس‌هایی مثل `./image.png` در Markdown به کار می‌رود. پاسخ `prepared` شامل `sourceTitle`, `sourceDescription`, `sourceUrl`, `parts` و `assets` است. متن به بلوک‌های Markdown شکسته می‌شود؛ هر عضو `parts` فیلدهای `index`, `text`, `translate` دارد. وقتی `translate` برابر `false` است، متن را عیناً نگه دارید و مدل را صدا نزنید.
+
+نمونهٔ کوتاه پاسخ:
+
+```json
+{"ok":true,"prepared":{"sourceTitle":"Report title","sourceDescription":"Short source description","sourceUrl":"https://example.com/report","parts":[{"index":0,"text":"## Finding\n\nFull paragraph.","translate":true},{"index":1,"text":"```\npowershell code\n```","translate":false}],"assets":[{"url":"https://example.com/chart.png","originalUrl":"https://example.com/chart.png","alt":"Chart","downloadable":true}],"partCount":2,"imageCount":1}}
+```
+
+حد منبع ۸۰ تا ۴۰٬۰۰۰ نویسه، حداکثر ۳۲ تصویر و ۱۰۰ بخش است. تقسیم متن در مرز بلوک‌های Markdown انجام می‌شود و هر بخش متنی می‌تواند تا ۴۰٬۰۰۰ نویسه باشد؛ بلوک‌های کد جدا می‌مانند و به مدل فرستاده نمی‌شوند. fetch فقط HTTP/HTTPS عمومی روی پورت ۸۰/۴۴۳ را می‌پذیرد؛ مقصد DNS در هر hop بررسی و به cURL مقید می‌شود. PDF، صفحهٔ نیازمند ورود یا صفحه‌ای که متنش فقط با JavaScript ساخته می‌شود مستقیماً استخراج نمی‌شود؛ متن Markdown آن را بفرستید.
+
+### ۲. ذخیرهٔ رسانه — `store_image`
+
+برای هر `assets`، اگر `downloadable: true` است، این درخواست را بفرستید:
+
+```json
+{"action":"store_image","imageUrl":"https://example.com/images/diagram.png"}
+```
+
+پاسخ `asset.localPath` مانند `/uploads/publisher/<sha256>.png` را جای URL اصلی در Markdown بنشانید. مسیر بر پایهٔ SHA-256 نام‌گذاری شده و محتوای تکراری دوباره نوشته نمی‌شود. هر فایل حداکثر ۵ MiB است؛ فقط تصویر معتبر ذخیره می‌شود، SVG پیش از ذخیره پاک‌سازی می‌شود و فایل اجرایی/HTML پذیرفته نمی‌شود. اگر یک تصویر ناموفق بود، آن را به‌عنوان تصویر محلی جا نزنید؛ خطا را نشان دهید و همان مرحله را دوباره اجرا کنید. آدرس‌های نسبی بدون `sourceBaseUrl` قابل دانلود نیستند.
+
+```json
+{"ok":true,"asset":{"originalUrl":"https://example.com/images/diagram.png","localPath":"/uploads/publisher/7f83b1657ff1fc53.png","mimeType":"image/png","sizeBytes":48312,"sha256":"7f83b1657ff1fc53..."}}
+```
+
+### ۳. ترجمهٔ کامل — `translate_chunk`
+
+برای هر part با `translate: true`:
+
+```json
+{"action":"translate_chunk","index":0,"total":4,"text":"## Source heading\n\nEvery paragraph in this part."}
+```
+
+از پاسخ `translation` برای همان index استفاده کنید. مدل باید تمام معنا و جزئیات را حفظ کند، اما جمله‌بندی را برای فارسی روان و حرفه‌ای بازسازی کند؛ ترجمهٔ کلمه‌به‌کلمه، خلاصه‌سازی و حذف جزئیات مجاز نیست. اصطلاحات امنیت و رایانش باید بافت‌محور و یکدست باشند: در کاربرد هم‌زمانی، `thread` یعنی «ترد (thread)»، نه «نخ»؛ در کاربرد سیستم‌عامل، `process` یعنی «پردازه (process)». اصطلاحات جاافتاده در نخستین کاربرد با معادل فارسی و صورت انگلیسی می‌آیند؛ نام ابزارها، محصولات، پروتکل‌ها، استانداردها، شناسه‌ها، مخفف‌ها و APIها ترجمه نمی‌شوند. تیترها، فهرست‌ها، تأکید، پیوندها و ساختار Markdown حفظ می‌شوند؛ کد، URLها و placeholderها بدون تغییر می‌مانند. سرور فقط کد و مقصد URLها را محافظت می‌کند؛ تیترها و سایر Markdown را بی‌دلیل به placeholder تبدیل نمی‌کند. برای GLM-5.3 سطح `reasoning_effort=low` استفاده می‌شود تا مدل وقت و سقف خروجی را صرف reasoning پیش‌فرض نکند. هر index یک درخواست ترجمه دارد و سقف خروجی متناسب با طول همان بخش، تا سقف `maxTokens` مدل (حداکثر ۶۵٬۵۳۶ توکن در تنظیمات) تنظیم می‌شود. سقف واقعی تابع محدودیت مدل و سرویس انتخاب‌شده است؛ اگر مدل نتواند ورودی و خروجی این اندازه را بپذیرد، باید سقف بخش را کمتر کرد. URL تصویرهایی که دانلود شده‌اند باید پیش از ترجمه با `localPath` عوض شوند. همهٔ خروجی‌ها را به ترتیب index به هم بچسبانید.
+
+```json
+{"ok":true,"index":0,"total":4,"translation":"## تیتر\n\nتمام جمله‌های این بخش، با حفظ ساختار."}
+```
+
+### ۴. فرادادهٔ انتشار — `translate_metadata`
+
+```json
+{"action":"translate_metadata","type":"blog","sourceTitle":"Original title","sourceDescription":"Original meta description","translatedMarkdown":"## Finding\n\nTranslated article text..."}
+```
+
+این همان یک درخواست metadata قبلی است و درخواست تازه‌ای به خط لوله اضافه نمی‌کند. سرور کدها و نشانه‌گذاری‌های غیرمحتوایی را کنار می‌گذارد و حداکثر ۷٬۲۰۰ نویسه از همهٔ تیترها و گزیده‌های پراکندهٔ متن ترجمه‌شده را به مدل می‌دهد؛ کل مقاله برای این مرحله دوباره ارسال نمی‌شود. سقف خروجی این درخواست ۱٬۴۰۰ توکن است. مدل باید title، subtitle، summary، tags و `keyPoints` را بسازد؛ عنوان وفادار به منبع می‌ماند، اما چکیده و نکات بر اساس متن ترجمه‌شده و توضیح منبع نوشته می‌شوند. برای بلاگ `keyPoints` همان TL;DR است و برای خبر همان Highlights.
+
+```json
+{"ok":true,"title":"عنوان فارسی","subtitle":"زیرعنوان تحلیلی و کوتاه","summary":"چکیدهٔ مناسب کارت وبلاگ یا بولتن خبر","tags":["Chromium","App-Bound Encryption","DPAPI"],"keyPoints":["نکتهٔ کلیدی اول.","نکتهٔ کلیدی دوم.","نکتهٔ کلیدی سوم."]}
+```
+
+### ۵. ساخت payload پیش‌نویس — `finalize_draft`
+
+```json
+{
+  "action":"finalize_draft",
+  "type":"news",
+  "categoryId":"security-alerts",
+  "sourceUrl":"https://example.com/report",
+  "title":"عنوان فارسی",
+  "subtitle":"زیرعنوان تحلیلی و کوتاه",
+  "summary":"چکیدهٔ فارسی",
+  "tags":["Chromium","App-Bound Encryption","DPAPI"],
+  "tldr":["نکتهٔ کلیدی اول.","نکتهٔ کلیدی دوم.","نکتهٔ کلیدی سوم."],
+  "bodyMarkdown":"## تیتر فارسی\n\nمتن کامل ترجمه‌شده.\n\n![نمودار](/uploads/publisher/abc123.png)"
+}
+```
+
+پاسخ شامل `draft` با `status: "draft"` است. این مرحله چیزی در CMS نمی‌نویسد. پس از بررسی انسانی، همان `draft` را به `POST /api/content.php` با یک `Idempotency-Key` پایدار بفرستید. انتشار جداگانه و صریح انجام می‌شود.
+
+### اجرای نمونه از دید Agent
+
+```text
+prepared = POST prepare_source(source)
+for asset in prepared.assets:
+    if not asset.downloadable: stop_and_report(asset)
+    local[asset.url] = POST store_image(asset.url).asset.localPath
+for part in prepared.parts:
+    if part.translate:
+        text = replace_asset_urls(part.text, local)
+        translated[part.index] = POST translate_chunk(text, part.index, len(parts)).translation
+    else:
+        translated[part.index] = replace_asset_urls(part.text, local)
+body = join_in_order(translated)
+metadata = POST translate_metadata(type, prepared.sourceTitle, prepared.sourceDescription, body)
+draft = POST finalize_draft(type, metadata.title, metadata.subtitle, metadata.summary,
+                            metadata.tags, metadata.keyPoints, body, category, sourceUrl)
+POST /api/content.php with draft and Idempotency-Key
+```
+
+خطاهای 4xx/5xx به معنی شکست همان مرحله‌اند. Agent نباید شکست را به موفقیت یا انتشار تبدیل کند. محدودیت نرخ برای هر هویت و اکشن جداست: آماده‌سازی ۱۰، تصویر ۶۰، ترجمهٔ بخش ۴۵ و metadata/نهایی‌سازی ۱۵ درخواست در دقیقه. وضعیت مرحله‌ها در کلاینت نگه‌داری می‌شود، نه در DB؛ اگر نشست بسته شود، `prepare_source` را دوباره اجرا کنید. در retry همان نشست تصاویر موفق دوباره درخواست نمی‌شوند؛ پس از شروع مجدد، فایل برای محاسبهٔ hash دوباره دریافت می‌شود اما نسخهٔ تکراری روی دیسک نوشته نمی‌شود.
+
+## تنظیمات مدل (فقط مدیر)
+
+`GET /api/auto-publisher.php?action=get_config` وضعیت و مدل را برمی‌گرداند؛ کلید واقعی هرگز در پاسخ نیست. برای ذخیرهٔ تنظیمات، `POST` با `action: "save_config"` و فیلدهای `provider`, `baseUrl`, `modelName`, `envKeyName`, `maxTokens` بفرستید. دمای ترجمه ثابت و پایین نگه داشته می‌شود تا مدل متن را بازنویسی نکند. برای ثبت/جایگزینی کلید، `apiKey` و برای حذف کلید رمز‌شدهٔ پنل `clearApiKey: true` را بفرستید. کلید در MySQL با AES-256-GCM رمز می‌شود. `ROHAM_PUBLISHER_ENCRYPTION_KEY` را پس از ذخیره تغییر ندهید؛ در نبود آن رمزگذاری از `ROHAM_AUTH_SECRET` مشتق می‌شود. متغیر محیطی provider مثل `GEMINI_API_KEY` بر کلید پنل اولویت دارد.
+
+اکشن قدیمی `generate_draft` با HTTP 410 بازنشسته شده است؛ مراحل بالا را جداگانه فراخوانی کنید. اکشن‌های قدیمی `process_pipeline` و `fetch_url` نیز بازنشسته‌اند.
+
+نیازمندی سرور: PHP 8.x، PDO MySQL، OpenSSL، cURL، mbstring و DOM. TLS و DNS مقصد در fetch، دانلود تصویر و تماس مدل بررسی می‌شوند. تنظیم کلید API ربات با کلید مدل متفاوت است.
 
 ---
+### ۱. معماری CMS و خط لوله نسخه ۳.۰
 
-### ۱. معماری و خلاصه تغییرات نسخه ۲.۰
-
-در معماری بازطراحی‌شده نسخه ۲.۰:
-1. **ساختار یکپارچه و استاندارد (Unified Action):** تمام درخواست‌های وبلاگ و اخبار از طریق اکشن واحد `upsert_content` با تفکیک فیلد `type: "blog" | "news"` ارسال می‌شوند.
-2. **حذف ساختار تودرتوی قدیمی:** ساختار پیچیده قبلی (`intro`, `sections`, `conclusion`, `paragraphs`, `codeSnippet`, `callout`) به طور کامل حذف شده است. مدل هوش مصنوعی یا کلاینت **فقط متادیتا + `bodyMarkdown`** تولید می‌کند.
+CMS نسخه ۲.۰ حفظ شده و خط لوله تولید محتوا در نسخه ۳.۰ مرحله‌ای شده است:
+1. **API مرحله‌ای Agent:** دریافت و استخراج، ذخیرهٔ تصویر، ترجمهٔ هر بخش، ترجمهٔ metadata و ساخت پیش‌نویس درخواست‌های جدا دارند؛ کارهای قطعی در PHP انجام می‌شوند و فقط ترجمه به مدل می‌رود.
+2. **قرارداد پایدار محتوا:** اخبار و بلاگ در پایان با `upsert_content` و ساختار `type` + `metadata` + `bodyMarkdown` ذخیره می‌شوند؛ API CMS برای بات‌های فعلی تغییر نکرده است.
 3. **پردازش و رندر سمت سرور:** سرور PHP به صورت خودکار مارک‌داون را به HTML ساخت‌یافته تبدیل کرده، با فیلترهای ضد XSS ایمن‌سازی (Sanitize) می‌کند، و نسخه‌های سازگار با گذشته را در دیتابیس می‌سازد.
 4. **مدیریت فیلدهای کنترلی توسط سرور:** فیلدهای امنیتی مانند `id`، شمارنده بازدید `views`، تاریخ سرور و حل نام رسمی دسته‌بندی از `categoryId` توسط سرور مدیریت می‌شوند و کلاینت اجازه جعل آن‌ها را ندارد.
 5. **تاریخ‌های استاندارد ISO 8601:** فیلد `publishedAt` به فرمت جهانی ISO 8601 (مانند `2026-04-01T12:30:00Z`) است.
@@ -25,7 +150,7 @@
 - **هدرهای الزامی:**
   ```http
   Content-Type: application/json; charset=utf-8
-  X-API-KEY: roham_ai_publisher_secret_key_2026_xyz
+  X-API-KEY: YOUR_PUBLISHING_API_KEY
   ```
 - **هدر اختیاری عدم دوباره‌کاری (Idempotency):**
   ```http
@@ -141,7 +266,7 @@ import uuid
 import requests
 
 API_URL = "https://your-domain.com/api/content.php"
-API_KEY = "roham_ai_publisher_secret_key_2026_xyz"
+API_KEY = "YOUR_PUBLISHING_API_KEY"
 
 headers = {
     "Content-Type": "application/json; charset=utf-8",
@@ -210,7 +335,7 @@ else:
 import crypto from "crypto";
 
 const API_URL = "https://your-domain.com/api/content.php";
-const API_KEY = "roham_ai_publisher_secret_key_2026_xyz";
+const API_KEY = "YOUR_PUBLISHING_API_KEY";
 
 async function publishNews() {
   const payload = {
@@ -272,7 +397,7 @@ publishNews();
 ```bash
 curl -X POST "https://your-domain.com/api/content.php" \
   -H "Content-Type: application/json; charset=utf-8" \
-  -H "X-API-KEY: roham_ai_publisher_secret_key_2026_xyz" \
+  -H "X-API-KEY: YOUR_PUBLISHING_API_KEY" \
   -H "Idempotency-Key: test-idemp-key-2026-001" \
   -d '{
     "action": "upsert_content",
@@ -433,6 +558,10 @@ php public/api/migrate.php
 یا از طریق ارسال درخواست وب با کلید ادمین:
 ```bash
 curl -X POST "https://your-domain.com/api/migrate.php" \
-  -H "X-API-KEY: roham_ai_publisher_secret_key_2026_xyz"
+  -H "X-API-KEY: YOUR_PUBLISHING_API_KEY"
 ```
 
+
+## نمایش پس از حذف محتوا
+
+فهرست خالی در جدول `roham_contents` معتبر است و از جدول قدیمی، محتوای نمونه یا کش مرورگر پر نمی‌شود. محتوای قدیمی را فقط با مهاجرت صریح منتقل کنید. اکشن عمومی `seed_if_empty` با HTTP 410 متوقف شده است؛ ثبت محتوا از `upsert_content` با مجوز معتبر انجام می‌شود.

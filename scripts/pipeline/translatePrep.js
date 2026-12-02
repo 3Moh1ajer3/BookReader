@@ -16,7 +16,8 @@ const path = require("path");
 const { ROOT, readConfig, getBook, ensureDir } = require("./lib/common");
 
 const args = process.argv.slice(2);
-const bookId = args[args.indexOf("--book") + 1];
+const bookFlag = args.indexOf("--book");
+const bookId = bookFlag < 0 ? undefined : args[bookFlag + 1];
 const wi = args.indexOf("--words");
 const CHUNK_WORDS = wi >= 0 ? Number(args[wi + 1]) : 1200;
 
@@ -26,6 +27,8 @@ const chunksDir = path.join(ROOT, "translations", book.id, "chunks");
 const promptsDir = path.join(ROOT, "translations", book.id, "prompts");
 const doneDir = path.join(ROOT, "translations", book.id, "done");
 ensureDir(chunksDir); ensureDir(promptsDir); ensureDir(doneDir);
+const glossaryPath = path.join(ROOT, "translations", book.id, "glossary.md");
+const glossary = fs.existsSync(glossaryPath) ? fs.readFileSync(glossaryPath, "utf8").trim() : "(No project glossary provided.)";
 
 // Split markdown into blocks, keeping code blocks atomic.
 function splitBlocks(md) {
@@ -53,20 +56,28 @@ Translate the markdown chunk below from English to **Persian (فارسی)** for 
 ## Rules (follow ALL of them)
 
 1. **Complete translation — no omissions.** Translate every sentence. Never summarize,
-   skip, or add content.
+   skip, condense, merge, or add content. Preserve examples, qualifications, warnings,
+   transitions, citations, lists, and repeated points; repetition in the source is not a
+   reason to remove or combine material.
 2. **Technical terms:** keep standard security/engineering terms recognizable. On first
    use, write: معادل فارسی (English Term). After that, prefer the Persian equivalent.
    Terms that are conventionally left in English (tool names: Ghidra, AFL++; protocol
    names; CVE ids) stay in English.
-3. **Code blocks, inline code, file paths, shell commands, table cells with code, and
-   code identifiers MUST remain in English, byte-for-byte identical.** Never translate
-   anything inside \`\`\` fences or \`backticks\`.
+3. **Actual source code, inline code, file paths, shell commands, tool output, table
+   cells containing code, and code identifiers MUST remain byte-for-byte identical.**
+   A prose, legal, or bibliographic block fenced only because of page layout is not
+   code: translate its prose while preserving the fence and keeping identifiers intact.
 4. **Keep the exact markdown structure:** same headings (\`#\` levels), \`>\` quotes,
    \`|\` tables, \`*\` lists, \`---\` separators, \`![...](/images/...)\` images, \`**bold**\`/\`*italic*\`.
 5. Write fluent, professional Persian (نه ترجمه تحت‌اللفظی) — right-reading and natural,
    matching the register of a technical book published by a reputable publisher.
 6. Numbers inside Persian prose may be Persian digits; anything inside code/tables stays ASCII.
-7. Output ONLY the translated markdown — no explanations, no code fences around the whole answer.
+7. Preserve \`source-page\` comments exactly so the translation can be traced to the PDF.
+8. Output ONLY the translated markdown — no explanations, no code fences around the whole answer.
+
+## Project terminology glossary (mandatory)
+
+${glossary}
 
 ## Source chunk
 

@@ -16,3 +16,6 @@ translations/*/prompts/
 *.pdf
 tmp_*.json
 *.pdf.json
+public/podcasts/from-day-zero-to-zero-day/ch-*
+public/uploads/publisher/*
+!public/uploads/publisher/.htaccess

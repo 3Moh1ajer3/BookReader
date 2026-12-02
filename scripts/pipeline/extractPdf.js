@@ -1,9 +1,10 @@
-// Config-driven PDF extractor: book.pdf -> tmp_books/<id>/*.md (+ figure images).
+// Config-driven PDF extractor: book.pdf -> tmp_books/<id>/*.md (+ extracted images).
 // Generic rewrite of the legacy scripts/extractStructured.js + extractFigures.js.
 //
 // Usage:
 //   node scripts/pipeline/extractPdf.js --book <id>              # extract text
-//   node scripts/pipeline/extractPdf.js --book <id> --figures    # also extract figure images
+//   node scripts/pipeline/extractPdf.js --book <id> --no-images  # omit images for generic text books
+//   node scripts/pipeline/extractPdf.js --book <id> --figures    # extract configured legacy figures
 //   node scripts/pipeline/extractPdf.js --book <id> --analyze P1 P2   # font-size stats for pages (calibration)
 const fs = require("fs");
 const path = require("path");
@@ -298,6 +299,10 @@ async function main() {
   if (!bookId) { console.error("Usage: node scripts/pipeline/extractPdf.js --book <id> [--figures] [--analyze P1 P2 ...]"); process.exit(1); }
 
   const book = getBook(readConfig(), bookId);
+  if (book.source.profile === "generic" && !args.includes("--analyze")) {
+    await require("./lib/pdf").extractGeneric(book, { extractImages: !args.includes("--no-images") });
+    return;
+  }
   const doc = await loadPdf(book.pdfPath);
 
   const ai = args.indexOf("--analyze");

@@ -1,0 +1,75 @@
+/* Shared admin chrome. Status colors remain meaningful across every screen. */
+.roham-admin {
+ --admin-canvas:#f2f4ef; --admin-surface:#ffffff; --admin-soft:#e8eee7;
+ --admin-ink:#18382c; --admin-muted:#566c61; --admin-line:#d4dfd5;
+ --admin-accent:#246645; --admin-accent-soft:#e4f0e5; --admin-accent-line:#afd0b5;
+ --admin-primary:#286644; --admin-primary-hover:#205638;
+ color:var(--admin-ink); background:var(--admin-canvas); color-scheme:light;
+}
+.roham-admin[data-theme="dark"] {
+ --admin-canvas:#101c17; --admin-surface:#182a22; --admin-soft:#23382e;
+ --admin-ink:#edf3e9; --admin-muted:#a7bbad; --admin-line:#354c3e;
+ --admin-accent:#b9df94; --admin-accent-soft:#233d2b; --admin-accent-line:#486c47;
+ --admin-primary:#346f49; --admin-primary-hover:#407f55; color-scheme:dark;
+}
+.roham-admin button:not(:disabled), .roham-admin summary { cursor:pointer; }
+.roham-admin button:disabled { opacity:.5; cursor:not-allowed; }
+.roham-admin :focus-visible { outline:2px solid var(--admin-accent); outline-offset:3px; }
+.roham-admin :is(input:not([type=checkbox]):not([type=range]),select,textarea) { color:var(--admin-ink); background:var(--admin-canvas); border-color:var(--admin-line); }
+.roham-admin :is(input,textarea)::placeholder { color:var(--admin-muted); opacity:.8; }
+.roham-admin input[type=checkbox], .roham-admin input[type=range] { accent-color:var(--admin-primary); }
+.roham-admin .admin-canvas { background:var(--admin-canvas); }
+.roham-admin .hover\:admin-canvas:hover { background:var(--admin-canvas); }
+.roham-admin .focus\:admin-canvas:focus { background:var(--admin-canvas); }
+.roham-admin .admin-surface { background:var(--admin-surface); }
+.roham-admin .hover\:admin-surface:hover { background:var(--admin-surface); }
+.roham-admin .focus\:admin-surface:focus { background:var(--admin-surface); }
+.roham-admin .admin-soft { background:var(--admin-soft); }
+.roham-admin .hover\:admin-soft:hover { background:var(--admin-soft); }
+.roham-admin .focus\:admin-soft:focus { background:var(--admin-soft); }
+.roham-admin .admin-ink { color:var(--admin-ink); }
+.roham-admin .hover\:admin-ink:hover { color:var(--admin-ink); }
+.roham-admin .focus\:admin-ink:focus { color:var(--admin-ink); }
+.roham-admin .admin-muted { color:var(--admin-muted); }
+.roham-admin .hover\:admin-muted:hover { color:var(--admin-muted); }
+.roham-admin .focus\:admin-muted:focus { color:var(--admin-muted); }
+.roham-admin .admin-border { border-color:var(--admin-line); }
+.roham-admin .hover\:admin-border:hover { border-color:var(--admin-line); }
+.roham-admin .focus\:admin-border:focus { border-color:var(--admin-line); }
+.roham-admin .admin-accent { color:var(--admin-accent); }
+.roham-admin .hover\:admin-accent:hover { color:var(--admin-accent); }
+.roham-admin .focus\:admin-accent:focus { color:var(--admin-accent); }
+.roham-admin .admin-accent-soft { background:var(--admin-accent-soft); }
+.roham-admin .hover\:admin-accent-soft:hover { background:var(--admin-accent-soft); }
+.roham-admin .focus\:admin-accent-soft:focus { background:var(--admin-accent-soft); }
+.roham-admin .admin-accent-border { border-color:var(--admin-accent-line); }
+.roham-admin .hover\:admin-accent-border:hover { border-color:var(--admin-accent-line); }
+.roham-admin .focus\:admin-accent-border:focus { border-color:var(--admin-accent-line); }
+.roham-admin .admin-primary { background:var(--admin-primary);color:#fff; }
+.roham-admin .hover\:admin-primary:hover { background:var(--admin-primary);color:#fff; }
+.roham-admin .focus\:admin-primary:focus { background:var(--admin-primary);color:#fff; }
+.roham-admin .admin-primary:hover { background:var(--admin-primary-hover); }
+.roham-admin .admin-primary .admin-accent { color:inherit; }
+.admin-card { border:1px solid var(--admin-line); background:var(--admin-surface); border-radius:16px; padding:24px; }
+.admin-field { display:flex; flex-direction:column; gap:8px; font-size:12px; font-weight:600; }
+.admin-field :is(input,select,textarea) { border:1px solid var(--admin-line); border-radius:10px; padding:11px 12px; font-size:13px; font-weight:400; width:100%; }
+.admin-action { display:inline-flex; align-items:center; justify-content:center; gap:8px; padding:11px 16px; border-radius:10px; font-size:12px; font-weight:700; border:1px solid var(--admin-line); }
+.admin-preview { max-height:600px; overflow:auto; border:1px solid var(--admin-line); border-radius:12px; padding:20px; background:var(--admin-canvas); }
+.publisher-review-form { width:100%; min-width:0; container-type:inline-size; }
+.publisher-review-fields { display:block; width:100%; min-width:0; min-inline-size:0; margin:0; padding:0; border:0; }
+.publisher-review-fields > *,.publisher-markdown-grid > * { min-width:0; max-width:100%; }
+.publisher-review-form :is(input,textarea) { box-sizing:border-box; min-width:0; max-width:100%; }
+.publisher-review-form textarea { overflow-wrap:anywhere; }
+.publisher-markdown-grid { display:grid; grid-template-columns:minmax(0,1fr); gap:16px; width:100%; min-width:0; }
+.publisher-review-form .admin-preview { width:100%; min-width:0; max-width:100%; overflow:auto; overscroll-behavior:contain; }
+.publisher-review-form .markdown-preview-container { width:100%; min-width:0; max-width:100%; overflow-wrap:anywhere; }
+@container (min-width: 58rem) { .publisher-markdown-grid { grid-template-columns:repeat(2,minmax(0,1fr)); } }
+.admin-step { display:flex; align-items:center; gap:10px; font-weight:700; font-size:15px; margin-bottom:18px; }
+.admin-step > span { display:grid; place-items:center; width:28px; height:28px; border-radius:9px; background:var(--admin-accent-soft); color:var(--admin-accent); font-size:12px; }
+@media(max-width:640px) { .admin-card { padding:18px; } }
+
+.roham-admin .markdown-preview-container { color:var(--admin-ink); }
+.roham-admin .markdown-preview-container :is(a,blockquote) { color:var(--admin-accent); }
+.roham-admin .markdown-preview-container :is(th,td,hr) { border-color:var(--admin-line); }
+.roham-admin[data-theme="light"] :is(.text-amber-300,.text-amber-400,.text-amber-500) { color:#8d5709; }
+.roham-admin[data-theme="light"] :is(.text-rose-300,.text-rose-400,.text-rose-500) { color:#b42343; }

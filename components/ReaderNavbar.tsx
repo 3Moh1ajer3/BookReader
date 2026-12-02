@@ -16,7 +16,7 @@ import {
   Database,
   Type,
   BookOpen,
-  ChevronLeft,
+  Search,
   X,
   Sliders,
   User,
@@ -37,15 +37,15 @@ interface ReaderNavbarProps {
   onOpenLibrary: () => void;
   highlightsCount: number;
   savedWordsCount: number;
-  scrollProgress: number;
   onToggleBookLanguage?: () => void;
-  isDayZeroBook?: boolean;
+  hasEditions?: boolean;
   targetLanguageLabel?: string;
   onBackToPortal?: () => void;
   onBackToLibrary?: () => void;
   currentUser?: RohamUser | null;
   onOpenAuth?: () => void;
   onOpenAdmin?: () => void;
+  onOpenSearch?: (trigger?: HTMLElement | null) => void;
 }
 
 export const ReaderNavbar: React.FC<ReaderNavbarProps> = ({
@@ -60,15 +60,15 @@ export const ReaderNavbar: React.FC<ReaderNavbarProps> = ({
   onOpenLibrary,
   highlightsCount,
   savedWordsCount,
-  scrollProgress,
   onToggleBookLanguage,
-  isDayZeroBook,
+  hasEditions,
   targetLanguageLabel,
   onBackToPortal,
   onBackToLibrary,
   currentUser,
   onOpenAuth,
   onOpenAdmin,
+  onOpenSearch,
 }) => {
   const [mobileQuickSheetOpen, setMobileQuickSheetOpen] = useState(false);
 
@@ -96,15 +96,9 @@ export const ReaderNavbar: React.FC<ReaderNavbarProps> = ({
       {/* Top Header: Sticky and Responsive */}
       <header
         id="reader-navbar"
-        className="sticky top-0 z-40 w-full backdrop-blur-md border-b transition-colors border-slate-200/90 dark:border-slate-800/90 bg-white/95 dark:bg-slate-950/95 shadow-xs"
+        className="sticky top-0 z-40 w-full border-b transition-colors border-slate-200/90 dark:border-slate-800/90 bg-white dark:bg-slate-950 shadow-xs"
+        style={{ paddingTop: "env(safe-area-inset-top)" }}
       >
-        {/* Scroll Progress Bar */}
-        <div
-          id="reading-progress-bar"
-          className="h-1 bg-gradient-to-r from-emerald-500 via-teal-500 to-blue-600 transition-all duration-150"
-          style={{ width: `${scrollProgress}%` }}
-        />
-
         {/* Desktop Navigation (>= 768px) */}
         <div className="hidden md:flex max-w-7xl mx-auto px-6 h-16 items-center justify-between gap-4">
           {/* Zone 1: Roham Brand Anchor + Portal Link + TOC */}
@@ -166,7 +160,7 @@ export const ReaderNavbar: React.FC<ReaderNavbarProps> = ({
           {/* Zone 2: Desktop Reading Toolbar */}
           <div className="flex items-center gap-2 shrink-0">
             {/* Language Switcher (EN <-> FA) */}
-            {isDayZeroBook && onToggleBookLanguage && (
+            {hasEditions && onToggleBookLanguage && (
               <button
                 id="toggle-book-language-btn"
                 onClick={onToggleBookLanguage}
@@ -175,6 +169,16 @@ export const ReaderNavbar: React.FC<ReaderNavbarProps> = ({
               >
                 <Languages className="w-4 h-4 text-emerald-600 dark:text-emerald-400 shrink-0" />
                 <span>{targetLanguageLabel || "نسخه دیگر"}</span>
+              </button>
+            )}
+            {onOpenSearch && (
+              <button
+                onClick={event => onOpenSearch(event.currentTarget)}
+                aria-label="جستجو در سایت و کتابخانه"
+                title="جستجوی یکپارچه · Ctrl+K"
+                className="p-2 rounded-xl hover:bg-slate-100 dark:hover:bg-slate-800 text-slate-700 dark:text-slate-200 transition-colors cursor-pointer"
+              >
+                <Search className="w-4 h-4 text-emerald-600 dark:text-emerald-400" />
               </button>
             )}
 
@@ -278,74 +282,61 @@ export const ReaderNavbar: React.FC<ReaderNavbarProps> = ({
         </div>
 
         {/* Mobile Navigation Bar (< 768px): Ultra-Compact, Ergonomic, Non-Overflowing */}
-        <div className="flex md:hidden h-14 px-3 items-center justify-between gap-2 w-full">
-          {/* Right: Compact Roham Brand Button */}
-          {onBackToPortal ? (
-            <button
-              onClick={onBackToPortal}
-              className="flex items-center gap-1.5 px-2.5 py-1.5 rounded-xl bg-slate-900 border border-emerald-500/40 text-emerald-400 font-bold text-xs shrink-0 cursor-pointer shadow-xs active:scale-95 transition-transform"
-              title="بازگشت به وب‌سایت اصلی رهام"
-            >
-              <Shield className="w-3.5 h-3.5 text-emerald-400" />
-              <span className="font-mono text-[11px] font-black tracking-wider">ROHAM</span>
-            </button>
-          ) : (
-            <div className="flex items-center gap-1.5 text-emerald-500 font-mono font-bold text-xs">
-              <Shield className="w-4 h-4" />
-              <span>ROHAM</span>
-            </div>
-          )}
-
-          {/* Center: Tap-Friendly Chapter Header (Truncated) */}
+        <div className="flex md:hidden h-14 px-2.5 items-center gap-2 w-full">
           <button
-            onClick={onOpenToc}
-            className="flex-1 min-w-0 mx-1 px-2.5 py-1.5 rounded-lg bg-slate-100/90 dark:bg-slate-900/90 border border-slate-200/70 dark:border-slate-800 text-right cursor-pointer"
-            title="مشاهده فهرست فصل‌ها"
+            onClick={onBackToLibrary || onBackToPortal}
+            aria-label={onBackToLibrary ? "بازگشت به کتابخانه" : "بازگشت به پورتال رهام"}
+            title={onBackToLibrary ? "بازگشت به کتابخانه" : "بازگشت به پورتال رهام"}
+            className="h-10 w-10 rounded-xl border border-slate-200 dark:border-slate-800 bg-white/70 dark:bg-slate-900/70 text-slate-600 dark:text-slate-300 grid place-items-center shrink-0 active:scale-95 transition-transform"
           >
-            <div className="truncate text-center">
-              <span className="text-[11px] font-bold text-slate-800 dark:text-slate-200 truncate block">
-                {currentChapter.title}
-              </span>
-            </div>
+            {onBackToLibrary ? <BookOpen className="w-4 h-4 text-emerald-600 dark:text-emerald-400" /> : <Shield className="w-4 h-4 text-emerald-600 dark:text-emerald-400" />}
           </button>
 
-          {/* Left: Quick Actions Cluster */}
-          <div className="flex items-center gap-1 shrink-0">
-            {/* Language Switcher Badge on Mobile */}
-            {isDayZeroBook && onToggleBookLanguage && (
+          <button
+            onClick={onOpenToc}
+            aria-label={`${book.title}، ${currentChapter.title}؛ باز کردن فهرست فصل‌ها`}
+            className="flex-1 min-w-0 px-2.5 py-1.5 rounded-xl bg-slate-100/80 dark:bg-slate-900/80 border border-slate-200/70 dark:border-slate-800 text-right cursor-pointer"
+          >
+            <span
+              dir="auto"
+              className="block truncate text-[9px] leading-3 text-slate-500 dark:text-slate-400"
+              style={{ textAlign: /[\u0600-\u06FF]/.test(book.title) ? "right" : "left" }}
+            >
+              {book.title}
+            </span>
+            <span
+              dir="auto"
+              className="block truncate text-[11px] leading-4 font-bold text-slate-800 dark:text-slate-200"
+              style={{ textAlign: /[\u0600-\u06FF]/.test(currentChapter.title) ? "right" : "left" }}
+            >
+              {currentChapter.title}
+            </span>
+          </button>
+
+          <div className="flex items-center gap-0.5 shrink-0">
+            {hasEditions && onToggleBookLanguage && (
               <button
                 onClick={onToggleBookLanguage}
-                className="p-1.5 px-2 rounded-lg bg-emerald-50 dark:bg-emerald-950/60 border border-emerald-300/80 dark:border-emerald-800 text-emerald-700 dark:text-emerald-300 text-[10px] font-bold flex items-center gap-1 cursor-pointer active:scale-95"
-                title="تغییر ترجمه"
+                aria-label={`تغییر زبان کتاب به ${targetLanguageLabel || "نسخه دیگر"}`}
+                className="h-10 w-10 rounded-xl grid place-items-center bg-emerald-50 dark:bg-emerald-950/60 border border-emerald-300/70 dark:border-emerald-800 text-emerald-700 dark:text-emerald-300 active:scale-95"
               >
-                <Languages className="w-3 h-3 text-emerald-500" />
-                <span>زبان</span>
+                <Languages className="w-4 h-4" />
               </button>
             )}
-
-            {/* Quick Theme Toggle */}
-            <button
-              onClick={cycleTheme}
-              className="p-1.5 rounded-lg hover:bg-slate-100 dark:hover:bg-slate-800 text-slate-700 dark:text-slate-300 transition-colors cursor-pointer"
-              title="تغییر تم"
-            >
-              {getThemeIcon()}
-            </button>
-
-            {/* Open Mobile Reading Control Sheet */}
-            {onOpenAuth && (
+            {onOpenSearch && (
               <button
-                onClick={onOpenAuth}
-                className="p-1.5 rounded-lg bg-emerald-50 dark:bg-emerald-950/60 border border-emerald-300/70 dark:border-emerald-800 text-emerald-600 dark:text-emerald-400 cursor-pointer"
-                title={currentUser ? currentUser.name : "ورود و همگام‌سازی ابری"}
+                onClick={event => onOpenSearch(event.currentTarget)}
+                aria-label="جستجو در سایت و کتابخانه"
+                title="جستجوی یکپارچه · Ctrl+K"
+                className="h-10 w-10 rounded-xl grid place-items-center text-emerald-700 dark:text-emerald-300 hover:bg-slate-100 dark:hover:bg-slate-800 active:scale-95"
               >
-                {currentUser ? <Cloud className="w-4 h-4" /> : <User className="w-4 h-4" />}
+                <Search className="w-4 h-4" />
               </button>
             )}
             <button
               onClick={() => setMobileQuickSheetOpen(true)}
-              className="p-1.5 rounded-lg bg-slate-100 dark:bg-slate-800 text-slate-700 dark:text-slate-200 cursor-pointer"
-              title="ابزارها و تنظیمات مطالعه"
+              aria-label="باز کردن ابزارهای مطالعه"
+              className="h-10 w-10 rounded-xl grid place-items-center bg-slate-100 dark:bg-slate-800 border border-slate-200/80 dark:border-slate-700 text-slate-700 dark:text-slate-200 active:scale-95"
             >
               <Sliders className="w-4 h-4 text-emerald-500" />
             </button>
@@ -356,73 +347,60 @@ export const ReaderNavbar: React.FC<ReaderNavbarProps> = ({
       {/* Mobile Fixed Bottom Reading Bar: Always Accessible With One Thumb (< 768px) */}
       <nav
         id="mobile-bottom-reading-nav"
-        className="md:hidden fixed bottom-0 inset-x-0 z-40 bg-white/95 dark:bg-slate-950/95 backdrop-blur-md border-t border-slate-200/90 dark:border-slate-800/90 px-3 py-2 flex items-center justify-around shadow-lg"
-        style={{ direction: "rtl" }}
+        className="md:hidden fixed bottom-0 inset-x-0 z-40 bg-white/95 dark:bg-slate-950/95 backdrop-blur-lg border-t border-slate-200/90 dark:border-slate-800/90 px-2 pt-1.5 shadow-[0_-8px_24px_rgba(15,23,42,0.08)]"
+        style={{ direction: "rtl", paddingBottom: "calc(0.375rem + env(safe-area-inset-bottom))" }}
       >
-        {/* 1. TOC */}
-        <button
-          onClick={onOpenToc}
-          className="flex flex-col items-center gap-0.5 text-slate-600 dark:text-slate-400 hover:text-emerald-500 dark:hover:text-emerald-400 cursor-pointer active:scale-95"
-        >
-          <Menu className="w-4 h-4" />
-          <span className="text-[10px] font-medium">فصل‌ها</span>
-        </button>
-
-        {/* 2. Highlights */}
-        <button
-          onClick={onOpenHighlights}
-          className="relative flex flex-col items-center gap-0.5 text-slate-600 dark:text-slate-400 hover:text-amber-500 cursor-pointer active:scale-95"
-        >
-          <Highlighter className="w-4 h-4 text-amber-500" />
-          <span className="text-[10px] font-medium">یادداشت</span>
-          {highlightsCount > 0 && (
-            <span className="absolute -top-1 -right-2 min-w-[14px] h-3.5 px-0.5 rounded-full bg-amber-500 text-white text-[9px] font-bold flex items-center justify-center">
-              {highlightsCount}
-            </span>
-          )}
-        </button>
-
-        {/* 3. Vocabulary */}
-        <button
-          onClick={onOpenVocabulary}
-          className="relative flex flex-col items-center gap-0.5 text-slate-600 dark:text-slate-400 hover:text-blue-500 cursor-pointer active:scale-95"
-        >
-          <Bookmark className="w-4 h-4 text-blue-500" />
-          <span className="text-[10px] font-medium">واژه‌ها</span>
-          {savedWordsCount > 0 && (
-            <span className="absolute -top-1 -right-2 min-w-[14px] h-3.5 px-0.5 rounded-full bg-blue-600 text-white text-[9px] font-bold flex items-center justify-center">
-              {savedWordsCount}
-            </span>
-          )}
-        </button>
-
-        {/* 4. Font Size Quick Adjust */}
-        <div className="flex items-center gap-1 bg-slate-100 dark:bg-slate-900 rounded-lg p-0.5 border border-slate-200 dark:border-slate-800">
+        <div className="mx-auto flex max-w-md items-center justify-around gap-1">
           <button
-            onClick={() => onUpdatePreferences({ fontSize: Math.max(14, preferences.fontSize - 1) })}
-            className="w-7 h-7 rounded flex items-center justify-center text-xs font-bold text-slate-700 dark:text-slate-300 hover:bg-white dark:hover:bg-slate-800 active:scale-95"
-            title="کوچک‌تر کردن قلم"
+            onClick={onOpenToc}
+            aria-label="فهرست فصل‌ها"
+            className="min-h-11 min-w-12 rounded-xl flex flex-col items-center justify-center gap-0.5 text-slate-600 dark:text-slate-400 hover:text-emerald-500 active:scale-95"
           >
-            A-
+            <Menu className="w-[18px] h-[18px]" />
+            <span className="text-[10px] font-medium">فهرست</span>
           </button>
-          <span className="font-mono text-[10px] text-slate-500 px-0.5">{preferences.fontSize}</span>
+
           <button
-            onClick={() => onUpdatePreferences({ fontSize: Math.min(26, preferences.fontSize + 1) })}
-            className="w-7 h-7 rounded flex items-center justify-center text-xs font-bold text-slate-700 dark:text-slate-300 hover:bg-white dark:hover:bg-slate-800 active:scale-95"
-            title="بزرگ‌تر کردن قلم"
+            onClick={onOpenHighlights}
+            aria-label={`هایلایت‌ها و یادداشت‌ها${highlightsCount ? `، ${highlightsCount} مورد` : ""}`}
+            className="relative min-h-11 min-w-12 rounded-xl flex flex-col items-center justify-center gap-0.5 text-slate-600 dark:text-slate-400 hover:text-amber-500 active:scale-95"
           >
-            A+
+            <Highlighter className="w-[18px] h-[18px] text-amber-500" />
+            <span className="text-[10px] font-medium">یادداشت</span>
+            {highlightsCount > 0 && <span className="absolute top-0.5 right-1 min-w-[14px] h-3.5 px-0.5 rounded-full bg-amber-500 text-white text-[9px] font-bold flex items-center justify-center">{highlightsCount}</span>}
           </button>
+
+          <button
+            onClick={onOpenVocabulary}
+            aria-label={`واژه‌های ذخیره‌شده${savedWordsCount ? `، ${savedWordsCount} مورد` : ""}`}
+            className="relative min-h-11 min-w-12 rounded-xl flex flex-col items-center justify-center gap-0.5 text-slate-600 dark:text-slate-400 hover:text-blue-500 active:scale-95"
+          >
+            <Bookmark className="w-[18px] h-[18px] text-blue-500" />
+            <span className="text-[10px] font-medium">واژه‌ها</span>
+            {savedWordsCount > 0 && <span className="absolute top-0.5 right-1 min-w-[14px] h-3.5 px-0.5 rounded-full bg-blue-600 text-white text-[9px] font-bold flex items-center justify-center">{savedWordsCount}</span>}
+          </button>
+
+          {/* Font size controls remain reachable with one hand. */}
+          <div className="flex items-center gap-0.5 rounded-xl border border-slate-200 dark:border-slate-800 bg-slate-100 dark:bg-slate-900 p-0.5">
+            <button
+              onClick={() => onUpdatePreferences({ fontSize: Math.max(14, preferences.fontSize - 1) })}
+              aria-label="کوچک‌تر کردن قلم"
+              className="h-11 w-11 rounded-lg flex items-center justify-center text-xs font-bold text-slate-700 dark:text-slate-300 hover:bg-white dark:hover:bg-slate-800 active:scale-95"
+              title="کوچک‌تر کردن قلم"
+            >
+              A-
+            </button>
+            <span className="font-mono text-[10px] text-slate-500 px-0.5 min-w-4 text-center" aria-live="polite">{preferences.fontSize}</span>
+            <button
+              onClick={() => onUpdatePreferences({ fontSize: Math.min(26, preferences.fontSize + 1) })}
+              aria-label="بزرگ‌تر کردن قلم"
+              className="h-11 w-11 rounded-lg flex items-center justify-center text-xs font-bold text-slate-700 dark:text-slate-300 hover:bg-white dark:hover:bg-slate-800 active:scale-95"
+              title="بزرگ‌تر کردن قلم"
+            >
+              A+
+            </button>
+          </div>
         </div>
-
-        {/* 5. Full Settings */}
-        <button
-          onClick={onOpenSettings}
-          className="flex flex-col items-center gap-0.5 text-slate-600 dark:text-slate-400 hover:text-emerald-500 cursor-pointer active:scale-95"
-        >
-          <Settings className="w-4 h-4" />
-          <span className="text-[10px] font-medium">تنظیمات</span>
-        </button>
       </nav>
 
       {/* Mobile Quick Control Bottom Sheet Drawer */}
@@ -433,8 +411,11 @@ export const ReaderNavbar: React.FC<ReaderNavbarProps> = ({
           style={{ direction: "rtl" }}
         >
           <div
-            className="w-full max-w-lg bg-white dark:bg-slate-900 rounded-t-3xl border-t border-slate-200 dark:border-slate-800 p-5 space-y-5 shadow-2xl animate-in slide-in-from-bottom-5 duration-200"
+            className="w-full max-w-lg max-h-[88dvh] overflow-y-auto overscroll-contain bg-white dark:bg-slate-900 rounded-t-3xl border-t border-slate-200 dark:border-slate-800 px-5 pt-5 pb-[calc(1.25rem+env(safe-area-inset-bottom))] space-y-5 shadow-2xl animate-in slide-in-from-bottom-5 duration-200"
             onClick={(e) => e.stopPropagation()}
+            role="dialog"
+            aria-modal="true"
+            aria-label="ابزارهای مطالعه و ظاهر کتابخوان"
           >
             {/* Drawer Handle & Header */}
             <div className="flex items-center justify-between border-b border-slate-100 dark:border-slate-800 pb-3">
@@ -446,6 +427,7 @@ export const ReaderNavbar: React.FC<ReaderNavbarProps> = ({
               </div>
               <button
                 onClick={() => setMobileQuickSheetOpen(false)}
+                aria-label="بستن ابزارهای مطالعه"
                 className="p-1.5 rounded-lg text-slate-400 hover:text-slate-600 dark:hover:text-white"
               >
                 <X className="w-4 h-4" />
@@ -530,6 +512,29 @@ export const ReaderNavbar: React.FC<ReaderNavbarProps> = ({
                 <span>تنظیمات پیشرفته فونت</span>
               </button>
             </div>
+
+            {(onOpenAuth || (currentUser?.role === "admin" && onOpenAdmin)) && (
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-2 pt-2 border-t border-slate-100 dark:border-slate-800">
+                {onOpenAuth && (
+                  <button
+                    onClick={() => { setMobileQuickSheetOpen(false); onOpenAuth(); }}
+                    className="min-h-11 px-3 rounded-xl bg-emerald-600 text-white font-bold text-xs flex items-center justify-center gap-2"
+                  >
+                    {currentUser ? <Cloud className="w-4 h-4" /> : <User className="w-4 h-4" />}
+                    <span className="truncate">{currentUser ? `حساب: ${currentUser.name}` : "ورود و همگام‌سازی"}</span>
+                  </button>
+                )}
+                {currentUser?.role === "admin" && onOpenAdmin && (
+                  <button
+                    onClick={() => { setMobileQuickSheetOpen(false); onOpenAdmin(); }}
+                    className="min-h-11 px-3 rounded-xl bg-amber-500/15 border border-amber-500/40 text-amber-700 dark:text-amber-300 font-bold text-xs flex items-center justify-center gap-2"
+                  >
+                    <ShieldCheck className="w-4 h-4" />
+                    <span>پنل مدیریت</span>
+                  </button>
+                )}
+              </div>
+            )}
           </div>
         </div>
       )}

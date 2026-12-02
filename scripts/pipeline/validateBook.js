@@ -5,15 +5,16 @@
 //   npm run book:validate -- --dir data/book
 const fs = require("fs");
 const path = require("path");
-const { ROOT } = require("./lib/common");
+const { ROOT, readConfig } = require("./lib/common");
 
 const args = process.argv.slice(2);
 const di = args.indexOf("--dir");
 const targetDirs = di >= 0
   ? [path.join(ROOT, args[di + 1])]
-  : fs.readdirSync(path.join(ROOT, "data"), { withFileTypes: true })
-      .filter((d) => d.isDirectory() && d.name.startsWith("book"))
-      .map((d) => path.join(ROOT, "data", d.name));
+  : [...new Set([
+      ...fs.readdirSync(path.join(ROOT, "data"), { withFileTypes: true }).filter(d => d.isDirectory() && d.name.startsWith("book") && d.name !== "books").map(d => path.join(ROOT, "data", d.name)),
+      ...readConfig().books.flatMap(book => [book.output?.chapterDir, book.translation?.chapterDir].filter(Boolean).map(dir => path.join(ROOT, dir))),
+    ])];
 
 let errors = 0;
 let warnings = 0;
@@ -44,7 +45,16 @@ for (const dir of targetDirs) {
 
     const contentMatch = src.match(/content:\s*`(.*)`\s*,?\s*\r?\n\};/s);
     if (!contentMatch) { report(file, "error", "content template literal not parseable"); continue; }
-    const content = contentMatch[1].replace(/\\`/g, "`").replace(/\r/g, "");
+    let content = contentMatch[1].replace(/\\`/g, "`").replace(/\r/g, "");
+
+    const contentUrl = src.match(/contentUrl:\s*"([^"]+)"/)?.[1];
+    if (contentUrl) {
+      try {
+        const lazy = JSON.parse(fs.readFileSync(path.join(ROOT, "public", contentUrl), "utf8"));
+        if (lazy.id !== idMatch[1] || typeof lazy.content !== "string") throw new Error("Invalid chapter payload");
+        content = lazy.content;
+      } catch { report(file, "error", "missing or invalid external chapter JSON"); continue; }
+    }
 
     // Unescaped backticks / template expressions would break the TS build, but the
     // content itself can still be structurally broken:

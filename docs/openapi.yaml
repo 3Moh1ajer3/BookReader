@@ -1,7 +1,7 @@
 openapi: 3.1.0
 info:
   title: Roham Cyber Security Portal — Content Ingestion & AI Posting API
-  version: 2.0.0
+  version: 3.0.0
   description: >
     API یکپارچه و استاندارد جهت انتشار خودکار مقالات وبلاگ تخصصی و هشدارهای رادار امنیت پرتال رهام
     توسط ایجنت‌های هوش مصنوعی، ربات‌های تلگرام/گیت‌هاب و اسکریپت‌های کرون‌جاب.
@@ -9,7 +9,7 @@ info:
     name: Roham Threat Research Labs
     url: https://roham.org
 servers:
-  - url: /api/content.php
+  - url: /
     description: سرور اختصاصی سی‌پنل PHP پرتال رهام
 paths:
   /api/content.php:
@@ -58,7 +58,173 @@ paths:
           description: کلید API نامعتبر است یا دسترسی مجاز نیست.
         '429':
           description: سقف نرخ ارسال درخواست پر شده است.
-components:
+  /api/auto-publisher.php:
+    get:
+      summary: دریافت تنظیمات مدل و وضعیت کلید (فقط مدیر)
+      security:
+        - BearerAuth: []
+      parameters:
+        - name: action
+          in: query
+          schema:
+            const: get_config
+      responses:
+        '200':
+          description: تنظیمات مدل و آمادگی کلید؛ مقدار کلید هرگز برگردانده نمی‌شود.
+        '403':
+          description: فقط مدیر فعال مجاز است.
+    post:
+      summary: خط لوله مرحله‌ای آماده‌سازی، ترجمه و ساخت پیش‌نویس
+      description: >
+        هر مرحله یک درخواست مستقل است تا UI و Agent بتوانند پیشرفت واقعی را نمایش دهند.
+        X-API-KEY فقط برای prepare_source، store_image، translate_chunk، translate_metadata و finalize_draft پذیرفته می‌شود؛
+        save_config و get_config فقط با نشست مدیر در دسترس‌اند. انتشار نهایی همچنان از content.php/upsert_content انجام می‌شود.
+      security:
+        - BearerAuth: []
+        - ApiKeyAuth: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              oneOf:
+                - type: object
+                  required: [action, type, sourceType]
+                  properties:
+                    action:
+                      const: prepare_source
+                    type:
+                      enum: [blog, news]
+                    sourceType:
+                      enum: [url, markdown]
+                    sourceUrl:
+                      type: string
+                      format: uri
+                      description: لینک مقاله برای sourceType=url یا مرجع اختیاری برای Markdown.
+                    sourceBaseUrl:
+                      type: string
+                      format: uri
+                      description: مبنای resolve کردن تصویرهای نسبی Markdown.
+                    markdownContent:
+                      type: string
+                      minLength: 80
+                      maxLength: 40000
+                - type: object
+                  required: [action, imageUrl]
+                  properties:
+                    action:
+                      const: store_image
+                    imageUrl:
+                      type: string
+                      format: uri
+                - type: object
+                  required: [action, text, index, total]
+                  properties:
+                    action:
+                      const: translate_chunk
+                    text:
+                      type: string
+                      maxLength: 40000
+                    index:
+                      type: integer
+                      minimum: 0
+                    total:
+                      type: integer
+                      minimum: 1
+                      maximum: 100
+                - type: object
+                  required: [action, type, sourceTitle, sourceDescription, translatedMarkdown]
+                  properties:
+                    action:
+                      const: translate_metadata
+                    type:
+                      enum: [blog, news]
+                    sourceTitle:
+                      type: string
+                      maxLength: 1000
+                    sourceDescription:
+                      type: string
+                      maxLength: 3000
+                    translatedMarkdown:
+                      type: string
+                      maxLength: 100000
+                - type: object
+                  required: [action, type, title, subtitle, summary, tags, tldr, bodyMarkdown, categoryId]
+                  properties:
+                    action:
+                      const: finalize_draft
+                    type:
+                      enum: [blog, news]
+                    title:
+                      type: string
+                      maxLength: 220
+                    subtitle:
+                      type: string
+                      maxLength: 320
+                    summary:
+                      type: string
+                      maxLength: 800
+                    tags:
+                      type: array
+                      maxItems: 8
+                      items:
+                        type: string
+                        maxLength: 60
+                    tldr:
+                      type: array
+                      maxItems: 6
+                      items:
+                        type: string
+                        maxLength: 320
+                    bodyMarkdown:
+                      type: string
+                      maxLength: 100000
+                    categoryId:
+                      type: string
+                    sourceUrl:
+                      type: string
+                      format: uri
+                - type: object
+                  required: [action, config]
+                  properties:
+                    action:
+                      const: save_config
+                    config:
+                      type: object
+                      required: [provider, baseUrl, modelName, envKeyName]
+                      properties:
+                        provider:
+                          enum: [google_gemini, openai_compatible]
+                        baseUrl:
+                          type: string
+                          format: uri
+                        modelName:
+                          type: string
+                        envKeyName:
+                          type: string
+                        maxTokens:
+                          type: integer
+                    apiKey:
+                      type: string
+                      maxLength: 2048
+                      writeOnly: true
+                    clearApiKey:
+                      type: boolean
+      responses:
+        '200':
+          description: مرحله انجام شد؛ خروجی هر مرحله شامل داده آماده‌شده، تصویر محلی، ترجمه یا draft است.
+        '400':
+          description: ورودی نامعتبر یا محدودیت رسانه.
+        '403':
+          description: احراز هویت یا سطح دسترسی نامعتبر.
+        '410':
+          description: generate_draft یک‌مرحله‌ای بازنشسته شده است؛ از خط لوله مرحله‌ای استفاده کنید.
+        '429':
+          description: محدودیت نرخ مرحله.
+        '502':
+          description: خطای منبع، مدل یا خروجی ناقص.
+        '503':
+          description: کلید مدل روی سرور تنظیم نشده است.components:
   securitySchemes:
     ApiKeyAuth:
       type: apiKey

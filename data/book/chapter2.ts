@@ -52,7 +52,11 @@ exposes it. In addition, you’ll learn about common patterns that highlight
 
 potential weaknesses in the rest of the code and how to identify them. Let’s
 
-start by surveying the biggest attack surface of all: the internet. The Internet
+start by surveying the biggest attack surface of all: the internet.
+
+### The Internet
+
+
 
 In the past, native and web applications lived in separate worlds: native applications were compiled into machine code binaries that ran on specific
 
@@ -76,7 +80,11 @@ important to understand web attack surfaces and vulnerable code patterns.
 
 From clientto server-side vulnerabilities, you’ll learn how to identify these
 
-when reviewing code. Web Client Vulnerabilities
+when reviewing code.
+
+#### Web Client Vulnerabilities
+
+
 
 Web servers are one of the most popular targets for attack due to how common and easy to access they are. However, client-side vulnerabilities are just
 
@@ -87,6 +95,8 @@ of software attempts to load data from the web but handles the data in a
 dangerous manner. Let’s look at some of the common web client vulnerabilities and how to find them.
 
 ### Attack Vectors
+
+
 
 The possible attack vectors vary depending on how the software parses the
 
@@ -166,7 +176,9 @@ an increasingly common exploit pattern due to the growing prevalence of
 
 (often outdated) embedded browsers in desktop applications.
 
-### Identification and Classification
+#### Identification and Classification
+
+
 
 You can identify and classify web client functionality in code by searching for
 
@@ -252,7 +264,11 @@ isn’t restricted to client-side software; the entire class of server-side requ
 
 forgery vulnerabilities exists because server-side software often needs to
 
-make web requests as well. Web Server Vulnerabilities
+make web requests as well.
+
+#### Web Server Vulnerabilities
+
+
 
 A huge range of software, from IoT firmware to web applications, deploys
 
@@ -263,6 +279,8 @@ complete menagerie of web vulnerabilities, we’ll focus on identifying and
 mapping the web attack surface from source code.
 
 ### Web Frameworks
+
+
 
 Complex web applications usually rely on a web framework that abstracts
 
@@ -347,6 +365,8 @@ read both for developers and for you, the aspiring vulnerability researcher.
 
 ### The Model–View–Controller Architecture
 
+
+
 One common pattern among web frameworks is the model–view–controller
 
 (MVC) architecture, which separates the code into three main groups. Familiarity with this pattern will help you quickly analyze frameworks, understand
@@ -371,7 +391,7 @@ For example, if we converted the Express server from Listing 2-3 to use
 
 Spring MVC, a Java web framework, the controller code would look similar to Listing 2-4.
 
-### ItemController.java @Controller
+ItemController.java @Controller
 
 \`\`\`java
 ❶ @RequestMapping("/items")
@@ -444,7 +464,7 @@ readItemForId method. However, suppose we were to add another controller,
 
 like the one in Listing 2-5.
 
-### ThingController.java @Controller
+ThingController.java @Controller
 
 \`\`\`java
 @RequestMapping("/things")
@@ -463,6 +483,8 @@ As well as defining a /things/price route handler ❷, this controller inherits 
 necessary to analyze framework code comprehensively, especially for objectoriented languages.
 
 ### Unknown or Unfamiliar Frameworks
+
+
 
 While there are several well-established web frameworks that you’ll familiarize yourself with over time, some applications may use custom or modified
 
@@ -556,6 +578,8 @@ framework to sufficiently map out the web attack surface based on reachable
 routes. You can also save a lot of time and effort by reading the documentation, if any is available, of the particular framework the application uses.
 
 ### Nontraditional Web Attack Surfaces
+
+
 
 A software application’s web attack surface is not restricted to HTTP endpoints. It may use protocols or formats like Web Distributed Authoring and
 
@@ -656,7 +680,11 @@ to make a POST request to the GitHub OAuth service’s token endpoint and
 
 In summary, the web attack surface covers a large variety of functionality, from clients to servers. With web functionality creeping into all kinds of
 
-software, there are plenty of opportunities for things to go wrong. Network Protocols
+software, there are plenty of opportunities for things to go wrong.
+
+### Network Protocols
+
+
 
 Software can use many network protocols other than HTTP to communicate over networks. As with HTTP, these protocols can often be identified
 
@@ -664,7 +692,7 @@ using common network-related APIs and libraries, as well as by their data
 
 structures and procedures.
 
-### The Transmission Control Protocol/Internet Protocol (TCP/IP) model organizes the communication protocols between systems in four layers:
+The Transmission Control Protocol/Internet Protocol (TCP/IP) model organizes the communication protocols between systems in four layers:
 
 Application Handles communication between applications (for example, HTTP, DNS, and FTP)
 
@@ -788,7 +816,11 @@ likely to have been less rigorously tested or reviewed than open source ones.
 
 When reviewing code for a protocol, focus on two main features: the
 
-data structures and the procedures. Data Structures
+data structures and the procedures.
+
+#### Data Structures
+
+
 
 The data structures define how data is formatted and parsed in a network
 
@@ -888,7 +920,11 @@ as the program could read beyond the actual bytes in a PDU sent by an attacker. 
 
 > An octet string is represented by a contiguous series of bytes, be- NETWORK_BYTE_ORDER bit) whose value is the number of octets in the octet string, followed by the octets themselves. This representation is termed an Octet String. If the last octet does not bytes are appended to achieve alignment of following data. This padding must be added even if the Octet String is the last item in the PDU. Padding bytes must be zero filled.
 
-they aren’t explicitly called out in the RFC. Procedures
+they aren’t explicitly called out in the RFC.
+
+#### Procedures
+
+
 
 A network protocol’s procedures define the rules and conventions of communication. These procedures include the expected order and actions taken
 
@@ -1010,7 +1046,11 @@ model of the attack surface (frameworks, protocol), then broke it down into
 
 critical components (controllers, data structures, procedures) to identify potential gaps in implementation. This approach efficiently covers the greatest
 
-number of potential weak spots in the source code. Local Attack Surface
+number of potential weak spots in the source code.
+
+### Local Attack Surface
+
+
 
 While network protocols such as TCP, UDP, and SCTP deal with communication between hosts in a network, inter-process communication is typically
 
@@ -1046,7 +1086,11 @@ are limited or not possible over a network, such as race conditions and timing a
 
 > In the case where a local transport mechanism is used and both subagent and master agent are running on the same host, connection authorization can be delegated to the operating system features. The answer to the first security question then becomes: “If and only if the subagent has sufficient privileges, then the operating system will allow the connection.”
 
-protections of these mechanisms to exploit them effectively. Files in Inter-Process Communication
+protections of these mechanisms to exploit them effectively.
+
+#### Files in Inter-Process Communication
+
+
 
 From sockets to devices, developers can expose many input/output resources
 
@@ -1116,7 +1160,9 @@ your draft edits). However, Vim also uses this swap file as a lock file to warn
 
 users against starting another editing session.
 
-### Exploiting a Hardcoded Path in Apport
+#### Exploiting a Hardcoded Path in Apport
+
+
 
 When developers fail to implement proper validation of important filepaths
 
@@ -1285,7 +1331,11 @@ should see something like:
 
 Success! With the ability to create a world-writable file as root, a low-
 
-### Exploiting a Race Condition in Paramiko
+
+
+#### Exploiting a Race Condition in Paramiko
+
+
 
 Since file IPC is not atomic by default and relies on disk I/O operations that
 
@@ -1413,7 +1463,11 @@ the application uses) and injects malicious input. However, given the special
 
 nature of files, including symbolic links and lack of atomicity, you should
 
-also keep an eye out for exploits like CVE-2020-8831 and CVE-2022-24302. Sockets
+also keep an eye out for exploits like CVE-2020-8831 and CVE-2022-24302.
+
+### Sockets
+
+
 
 A socket is an endpoint that allows communication between processes. We
 
@@ -1497,13 +1551,19 @@ Windows added support for UDSs in 2017 (https://devblogs.microsoft.com/
 
 commandline/af_unix-comes-to-windows/). As more forms of IPC are added and
 
-updated in operating systems, the potential attack surface of software grows. Named Pipes
+updated in operating systems, the potential attack surface of software grows.
+
+#### Named Pipes
+
+
 
 Named pipes are another means by which processes can communicate using a file-like paradigm. However, on Windows, named pipes have their own
 
 access control model separate from the default filesystem, creating an additional layer of potential authorization issues.
 
 ### Windows Named Pipe Filesystem
+
+
 
 Unlike named pipes on Unix, which can be accessed by only one reader process and one writer process at a time, Windows allows for named pipe communication between a server and multiple clients in a named pipe filesystem. Due
 
@@ -1557,6 +1617,8 @@ Services (RDS) that allowed an attacker to intercept the messages of RDS
 named pipe IPC.
 
 ### Security Misconfigurations in Named Pipes
+
+
 
 Because Windows named pipes rely on developers to properly set an access
 
@@ -1633,7 +1695,11 @@ as the second. As with other file creation APIs, we modify the effective mode
 
 by the umask with mode & ~umask. The filesystem then determines access to
 
-the named pipe like any other file. Other IPC Methods
+the named pipe like any other file.
+
+#### Other IPC Methods
+
+
 
 The number of IPC methods is constantly growing as operating systems and
 
@@ -1685,7 +1751,11 @@ processes, they often display similar patterns in code, such as client/server
 
 listeners, that allow you to identify them. As part of attack surface mapping,
 
-try enumerating all IPC methods used by the target. File Formats
+try enumerating all IPC methods used by the target.
+
+### File Formats
+
+
 
 Almost all software needs to handle files. From newline-delimited configuration files to video clips, we encode data in a variety of formats. Like protocols, file formats require software to parse data structures in a standard
 
@@ -1750,7 +1820,11 @@ additional requirements on top of ZIP concerning the existence and organization 
 
 Given the diversity of file formats, I’ll highlight some common patterns
 
-that typically warrant greater scrutiny. Type–Length–Value
+that typically warrant greater scrutiny.
+
+#### Type–Length–Value
+
+
 
 The type–length–value (TLV) pattern occurs in both protocols and file formats. We use TLV for chunked data in the body because its structure allows
 
@@ -1788,15 +1862,27 @@ Data 00 00 00 01 Height: 1
 
 > Part Hex bytes Value
 
-### Data 08 Bit depth: 8
+Data 08 Bit depth: 8
 
-### Data 00 Color type: 0
+Data 00 Color type: 0
+
+
 
 ### Data 00 Compression: 0
 
+
+
+
+
 ### Data 00 Filter: 0
 
+
+
+
+
 ### Data 00 Interlace: 0
+
+
 
 CRC 3a 7e 9b 55 CRC-32: 3A7E9B55
 
@@ -1940,7 +2026,11 @@ to enumerate the filesystem and upload a web shell to achieve full remote
 
 code execution (https://spaceraccoon.dev/a-tale-of-two-formats-exploiting-insecure
 
--xml-and-zip-file-parsers-to-create-a/). Custom Fields
+-xml-and-zip-file-parsers-to-create-a/).
+
+#### Custom Fields
+
+
 
 File formats often include reserved bytes or extendable fields that allow developers to add custom functionality. Often, custom functionality is badly
 
@@ -1998,7 +2088,11 @@ which the code diverges from a file format’s specification beyond just impleme
 
 security issues through an open vetting process, custom extensions may not
 
-undergo such scrutiny and can repeat common mistakes. Summary
+undergo such scrutiny and can repeat common mistakes.
+
+## Summary
+
+
 
 We explored a range of potential attack vectors in this chapter, from network protocols to inter-process communication. You learned how to identify the source code that defines and exposes these attack vectors, and you
 

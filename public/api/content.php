@@ -78,6 +78,16 @@ function roham_send_error(string $code, string $message, $details = null, int $s
 // اندپوینت‌های عمومی بدون نیاز به احراز هویت (Public Endpoints)
 // --------------------------------------------------------------------------
 
+function roham_content_can_read_drafts(): bool {
+    $claims = roham_verify_token(roham_get_bearer_token());
+    if (!$claims) return false;
+    $db = roham_load_db();
+    foreach ($db['users'] as $user) {
+        if ($user['id'] === $claims['sub']) return ($user['role'] ?? '') === 'admin' && ($user['status'] ?? 'active') !== 'suspended';
+    }
+    return false;
+}
+
 // ۱. دریافت اسکیما جهت اعتبارسنجی خودکار در ایجنت‌های هوش مصنوعی
 if ($action === 'schema') {
     roham_send_success(RohamContentService::getJsonSchema(), 'schema');
@@ -94,6 +104,10 @@ if ($action === 'list' || $action === 'list_contents') {
         roham_send_error('DB_UNAVAILABLE', 'پایگاه داده در دسترس نیست.', null, 503);
     }
     $data = RohamContentService::listAll($pdo);
+    if (!roham_content_can_read_drafts()) {
+        foreach (['blogPosts', 'newsArticles'] as $key) $data[$key] = array_values(array_filter($data[$key], static fn($item) => ($item['status'] ?? 'published') === 'published'));
+    }
+    header('Cache-Control: no-store');
     roham_send_success($data, 'list');
 }
 
@@ -110,7 +124,7 @@ if ($action === 'get_content') {
     $stmt = $pdo->prepare("SELECT * FROM roham_contents WHERE slug = :s OR id = :i LIMIT 1");
     $stmt->execute([':s' => $slugOrId, ':i' => $slugOrId]);
     $row = $stmt->fetch();
-    if (!$row) {
+    if (!$row || (($row['status'] ?? 'published') !== 'published' && !roham_content_can_read_drafts())) {
         roham_send_error('NOT_FOUND', 'محتوای مورد نظر یافت نشد.', null, 404);
     }
 
@@ -145,28 +159,7 @@ if ($action === 'view') {
 
 // ۶. بذردهی خودکار جدول در صورتی که تازه راه‌اندازی شده باشد
 if ($action === 'seed_if_empty') {
-    if ($pdo !== null) {
-        try {
-            $count = (int)$pdo->query("SELECT COUNT(*) FROM roham_contents")->fetchColumn();
-            if ($count === 0) {
-                foreach (($input['blogPosts'] ?? []) as $bp) {
-                    if (is_array($bp) && !empty($bp['title'])) {
-                        $mapped = RohamContentService::mapLegacyBlog($bp);
-                        RohamContentService::upsert($pdo, 'blog', $mapped, ['actorType' => 'system_seed', 'actorId' => 'seed_if_empty']);
-                    }
-                }
-                foreach (($input['newsArticles'] ?? []) as $na) {
-                    if (is_array($na) && !empty($na['title'])) {
-                        $mapped = RohamContentService::mapLegacyNews($na);
-                        RohamContentService::upsert($pdo, 'news', $mapped, ['actorType' => 'system_seed', 'actorId' => 'seed_if_empty']);
-                    }
-                }
-            }
-        } catch (Throwable $e) {
-            error_log('Roham content seed error: ' . $e->getMessage());
-        }
-    }
-    roham_send_success(['seeded' => true], 'seed_if_empty');
+    roham_send_error('ACTION_RETIRED', 'بذردهی خودکار متوقف شده است؛ از مدیریت محتوا استفاده کنید.', null, 410);
 }
 
 // --------------------------------------------------------------------------
@@ -250,7 +243,7 @@ if ($action === 'upsert_content') {
         $responseBody = [
             'success' => true,
             'ok' => true,
-            'message' => ($type === 'blog' ? 'مقاله تخصصی وبلاگ' : 'خبر امنیتی رادار') . ' با موفقیت ذخیره و منتشر شد.',
+            'message' => ($type === 'blog' ? 'مقاله تخصصی وبلاگ' : 'خبر امنیتی رادار') . (($content['status'] ?? 'published') === 'published' ? ' منتشر شد.' : ' ذخیره شد.'),
             'data' => $result,
             'meta' => [
                 'timestamp' => gmdate('c'),

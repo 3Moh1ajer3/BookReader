@@ -65,11 +65,11 @@ if (isset($input['savedWords']) && is_array($input['savedWords'])) {
     } else {
         $map = [];
         foreach (($currentSync['savedWords'] ?? []) as $item) {
-            $key = isset($item['word']) ? strtolower($item['word']) : ($item['id'] ?? uniqid());
+            $key = isset($item['word']) ? ((string)($item['bookId'] ?? $item['bookTitle'] ?? '') . ':' . mb_strtolower(trim((string)$item['word']))) : ($item['id'] ?? uniqid());
             $map[$key] = $item;
         }
         foreach ($input['savedWords'] as $item) {
-            $key = isset($item['word']) ? strtolower($item['word']) : ($item['id'] ?? uniqid());
+            $key = isset($item['word']) ? ((string)($item['bookId'] ?? $item['bookTitle'] ?? '') . ':' . mb_strtolower(trim((string)$item['word']))) : ($item['id'] ?? uniqid());
             $map[$key] = $item;
         }
         $currentSync['savedWords'] = array_values($map);

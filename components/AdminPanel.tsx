@@ -46,6 +46,8 @@ import {
   Sun,
   Moon,
 } from "lucide-react";
+import "./admin.css";
+import { AdminPublisher } from "./roham/AdminPublisher";
 import { AdminContentManager } from "./roham/AdminContentManager";
 
 interface AdminPanelProps {
@@ -60,9 +62,10 @@ interface AdminPanelProps {
   onOpenNewsArticle?: (slug: string) => void;
   portalTheme?: "light" | "dark";
   onToggleTheme?: () => void;
+  onOpenSearch?: (trigger?: HTMLElement | null) => void;
 }
 
-export type AdminTab = "overview" | "cms" | "leads" | "users" | "podcasts" | "settings";
+export type AdminTab = "overview" | "cms" | "publisher" | "leads" | "users" | "podcasts" | "settings";
 
 const toPersianDigits = (num: number | string): string => {
   const persianDigits = ["۰", "۱", "۲", "۳", "۴", "۵", "۶", "۷", "۸", "۹"];
@@ -81,8 +84,18 @@ export const AdminPanel: React.FC<AdminPanelProps> = ({
   onOpenNewsArticle,
   portalTheme,
   onToggleTheme,
+  onOpenSearch,
 }) => {
-  const [activeTab, setActiveTab] = useState<AdminTab>(initialTab || "overview");
+  const [activeTab, setActiveTabState] = useState<AdminTab>(initialTab || "overview");
+  const publisherDirty = React.useRef(false);
+  const setActiveTab = (tab: AdminTab) => {
+    if (activeTab === "publisher" && tab !== "publisher" && publisherDirty.current && !window.confirm("تغییرات یا پیش‌نویس ذخیره‌نشده کنار گذاشته شود؟")) return;
+    setActiveTabState(tab);
+  };
+  const leavePanel = (action: () => void) => {
+    if (publisherDirty.current && !window.confirm("تغییرات یا پیش‌نویس ذخیره‌نشده کنار گذاشته شود؟")) return;
+    action();
+  };
   const [localTheme, setLocalTheme] = useState<"light" | "dark">("light");
   const [isMobileDrawerOpen, setIsMobileDrawerOpen] = useState(false);
 
@@ -165,32 +178,28 @@ export const AdminPanel: React.FC<AdminPanelProps> = ({
   if (!currentUser || currentUser.role !== "admin") {
     return (
       <div
-        className="min-h-screen bg-slate-950 text-slate-100 flex flex-col items-center justify-center p-6"
+        data-theme={theme}
+        className="roham-admin min-h-screen admin-canvas admin-ink flex flex-col items-center justify-center p-6"
         style={{ direction: "rtl" }}
       >
-        <div className="max-w-md w-full bg-slate-900 border border-slate-800 rounded-3xl p-8 text-center space-y-5 shadow-2xl">
+        <div className="max-w-md w-full admin-surface border admin-border rounded-3xl p-8 text-center space-y-5 shadow-2xl">
           <div className="w-16 h-16 rounded-2xl bg-amber-500/15 border border-amber-500/30 flex items-center justify-center text-amber-400 mx-auto">
             <ShieldCheck className="w-8 h-8" />
           </div>
-          <h1 className="text-xl font-extrabold text-white">پنل مدیریت ارشد رهام</h1>
-          <p className="text-xs sm:text-sm text-slate-400 leading-relaxed">
+          <h1 className="text-xl font-extrabold admin-ink">پنل مدیریت ارشد رهام</h1>
+          <p className="text-xs sm:text-sm admin-muted leading-relaxed">
             برای دسترسی به پنل مدیریت سایت، کنترل کاربران، درخواست‌های سازمانی و تنظیمات هاست، ابتدا با حساب مدیر ارشد وارد شوید.
           </p>
-          <div className="p-3.5 rounded-2xl bg-slate-950 border border-slate-800 text-xs text-slate-400 space-y-1 font-mono text-left" style={{ direction: "ltr" }}>
-            <div className="text-slate-500 font-sans text-right mb-1">مشخصات پیش‌فرض مدیر (قابل تغییر در پنل):</div>
-            <div>Email: <span className="text-emerald-400">admin@roham.sec</span></div>
-            <div>Pass: <span className="text-emerald-400">Admin@1234</span></div>
-          </div>
           <div className="flex flex-col sm:flex-row gap-2.5 pt-2">
             <button
               onClick={onOpenAuthModal}
-              className="flex-1 py-3 rounded-xl bg-emerald-600 hover:bg-emerald-500 text-white font-bold text-xs cursor-pointer"
+              className="flex-1 py-3 rounded-xl admin-primary hover:admin-primary admin-ink font-bold text-xs cursor-pointer"
             >
               ورود به حساب مدیریت
             </button>
             <button
-              onClick={onBackToPortal}
-              className="py-3 px-4 rounded-xl bg-slate-800 hover:bg-slate-700 text-slate-300 font-semibold text-xs cursor-pointer"
+              onClick={() => leavePanel(onBackToPortal)}
+              className="py-3 px-4 rounded-xl admin-soft hover:admin-soft admin-muted font-semibold text-xs cursor-pointer"
             >
               بازگشت به سایت
             </button>
@@ -371,10 +380,11 @@ export const AdminPanel: React.FC<AdminPanelProps> = ({
   });
 
   const mainBook = books[0];
-  const chaptersForPodcasts = mainBook.chapters.filter((c) => c.id !== "front-matter");
+  const chaptersForPodcasts = (mainBook?.chapters || []).filter((c) => c.id !== "front-matter");
 
   const navItems = [
-    { id: "overview", label: "داشبورد و آمار کلی", icon: LayoutDashboard },
+    { id: "overview", label: "نمای کلی", icon: LayoutDashboard },
+    { id: "publisher", label: "دستیار تولید محتوا", icon: Sparkles },
     {
       id: "cms",
       label: "مدیریت مقالات و اخبار",
@@ -403,49 +413,48 @@ export const AdminPanel: React.FC<AdminPanelProps> = ({
   return (
     <div
       id="roham-admin-panel"
-      className={`min-h-screen flex flex-col font-sans transition-colors duration-200 ${
-        isDark ? "bg-slate-950 text-slate-100" : "bg-slate-50 text-slate-800"
-      }`}
+      data-theme={theme}
+      className="roham-admin min-h-screen flex flex-col font-sans transition-colors duration-200 admin-canvas admin-ink"
       style={{ direction: "rtl" }}
     >
       {/* Top Admin Header */}
       <header className={`sticky top-0 z-40 border-b backdrop-blur-md transition-colors ${
-        isDark ? "border-slate-800 bg-slate-950/95" : "border-slate-200 bg-white/95 shadow-xs"
+        isDark ? "admin-border admin-canvas" : "admin-border admin-surface shadow-xs"
       }`}>
         <div className="max-w-7xl mx-auto px-4 sm:px-6 h-16 flex items-center justify-between gap-4">
           <div className="flex items-center gap-3">
             <button
-              onClick={onBackToPortal}
+              onClick={() => leavePanel(onBackToPortal)}
               className={`flex items-center gap-1.5 px-3 py-1.5 rounded-xl border text-xs font-bold cursor-pointer transition-colors ${
                 isDark
-                  ? "bg-slate-900 border-slate-800 hover:border-emerald-500/50 text-slate-200"
-                  : "bg-slate-100 border-slate-200 hover:border-emerald-600/50 text-slate-700"
+                  ? "admin-surface admin-border hover:admin-accent-border admin-ink"
+                  : "admin-soft admin-border hover:admin-accent-border admin-ink"
               }`}
             >
-              <ArrowRight className="w-3.5 h-3.5 text-emerald-500" />
+              <ArrowRight className="w-3.5 h-3.5 admin-accent" />
               <span>سایت اصلی</span>
             </button>
             <button
-              onClick={onOpenReader}
+              onClick={() => leavePanel(onOpenReader)}
               className={`hidden sm:flex items-center gap-1.5 px-3 py-1.5 rounded-xl border text-xs font-bold cursor-pointer transition-colors ${
                 isDark
-                  ? "bg-slate-900 border-slate-800 hover:border-emerald-500/50 text-slate-200"
-                  : "bg-slate-100 border-slate-200 hover:border-emerald-600/50 text-slate-700"
+                  ? "admin-surface admin-border hover:admin-accent-border admin-ink"
+                  : "admin-soft admin-border hover:admin-accent-border admin-ink"
               }`}
             >
-              <BookOpen className="w-3.5 h-3.5 text-emerald-500" />
+              <BookOpen className="w-3.5 h-3.5 admin-accent" />
               <span>کتابخوان</span>
             </button>
-            <div className={`h-5 w-px hidden sm:block ${isDark ? "bg-slate-800" : "bg-slate-200"}`} />
+            <div className="h-5 w-px hidden sm:block admin-soft" />
             <div className="flex items-center gap-2">
-              <div className="w-8 h-8 rounded-lg bg-amber-500/15 border border-amber-500/30 flex items-center justify-center text-amber-500">
+              <div className="w-8 h-8 rounded-lg admin-accent-soft border admin-accent-border flex items-center justify-center admin-accent">
                 <ShieldCheck className="w-4 h-4" />
               </div>
               <div>
-                <h1 className={`text-xs sm:text-sm font-extrabold ${isDark ? "text-white" : "text-slate-900"}`}>
-                  پنل مدیریت جامع رهام (cPanel PHP)
+                <h1 className="text-xs sm:text-sm font-extrabold admin-ink">
+                  مدیریت رهام
                 </h1>
-                <p className={`text-[10px] hidden sm:block ${isDark ? "text-slate-400" : "text-slate-500"}`}>
+                <p className="text-[10px] hidden sm:block admin-muted">
                   مدیریت کاربران، همگام‌سازی ابری، درخواست‌های سازمانی و مقالات
                 </p>
               </div>
@@ -453,12 +462,26 @@ export const AdminPanel: React.FC<AdminPanelProps> = ({
           </div>
 
           <div className="flex items-center gap-2">
+            {onOpenSearch && (
+              <button
+                onClick={event => onOpenSearch(event.currentTarget)}
+                aria-label="جستجو در سایت و کتابخانه"
+                title="جستجوی یکپارچه · Ctrl+K"
+                className={`h-10 w-10 rounded-xl border cursor-pointer transition-colors grid place-items-center ${
+                  isDark
+                    ? "admin-surface admin-border hover:admin-border admin-ink"
+                    : "admin-soft admin-border hover:admin-border admin-ink"
+                }`}
+              >
+                <Search className="w-4 h-4 admin-accent" />
+              </button>
+            )}
             <button
               onClick={toggleTheme}
               className={`p-2 rounded-xl border cursor-pointer transition-colors ${
                 isDark
-                  ? "bg-slate-900 border-slate-800 hover:border-slate-700 text-amber-400"
-                  : "bg-slate-100 border-slate-200 hover:border-slate-300 text-indigo-600"
+                  ? "admin-surface admin-border hover:admin-border text-amber-400"
+                  : "admin-soft admin-border hover:admin-border admin-accent"
               }`}
               title={isDark ? "تغییر به حالت روشن (Light)" : "تغییر به حالت تاریک (Dark)"}
             >
@@ -468,16 +491,16 @@ export const AdminPanel: React.FC<AdminPanelProps> = ({
               onClick={loadDashboard}
               className={`p-2 rounded-xl border cursor-pointer transition-colors ${
                 isDark
-                  ? "bg-slate-900 border-slate-800 hover:border-slate-700 text-slate-300"
-                  : "bg-slate-100 border-slate-200 hover:border-slate-300 text-slate-700"
+                  ? "admin-surface admin-border hover:admin-border admin-muted"
+                  : "admin-soft admin-border hover:admin-border admin-ink"
               }`}
               title="بروزرسانی اطلاعات"
             >
-              <RefreshCw className={`w-4 h-4 ${loading ? "animate-spin text-emerald-500" : ""}`} />
+              <RefreshCw className={`w-4 h-4 ${loading ? "animate-spin admin-accent" : ""}`} />
             </button>
             <button
               onClick={handleDownloadFullBackup}
-              className="flex items-center gap-1.5 px-3 py-2 rounded-xl bg-emerald-600/15 border border-emerald-500/30 hover:bg-emerald-600/25 text-emerald-700 dark:text-emerald-300 text-xs font-bold cursor-pointer"
+              className="flex items-center gap-1.5 px-3 py-2 rounded-xl admin-accent-soft border admin-accent-border hover:admin-accent-soft admin-accent text-xs font-bold cursor-pointer"
             >
               <Download className="w-3.5 h-3.5" />
               <span className="hidden sm:inline">پشتیبان دیتابیس</span>
@@ -492,12 +515,12 @@ export const AdminPanel: React.FC<AdminPanelProps> = ({
           <div
             className={`p-3.5 rounded-2xl border text-xs font-semibold flex items-center gap-2.5 shadow-lg ${
               toast.type === "ok"
-                ? "bg-emerald-50 dark:bg-emerald-950/80 border-emerald-200 dark:border-emerald-700/70 text-emerald-800 dark:text-emerald-200"
+                ? "admin-accent-soft admin-accent-border admin-accent"
                 : "bg-rose-50 dark:bg-rose-950/80 border-rose-200 dark:border-rose-700/70 text-rose-800 dark:text-rose-200"
             }`}
           >
             {toast.type === "ok" ? (
-              <CheckCircle2 className="w-4 h-4 text-emerald-500 shrink-0" />
+              <CheckCircle2 className="w-4 h-4 admin-accent shrink-0" />
             ) : (
               <AlertCircle className="w-4 h-4 text-rose-500 shrink-0" />
             )}
@@ -514,20 +537,18 @@ export const AdminPanel: React.FC<AdminPanelProps> = ({
           style={{ direction: "rtl" }}
         >
           <div
-            className={`w-72 max-w-[85vw] h-full p-4 flex flex-col justify-between shadow-2xl animate-in slide-in-from-right duration-200 ${
-              isDark ? "bg-slate-900 text-slate-100 border-l border-slate-800" : "bg-white text-slate-800 border-l border-slate-200"
-            }`}
+            className="w-72 max-w-[85vw] h-full p-4 flex flex-col justify-between shadow-2xl animate-in slide-in-from-right duration-200 admin-surface admin-ink border-l admin-border"
             onClick={(e) => e.stopPropagation()}
           >
             <div className="space-y-4">
-              <div className="flex items-center justify-between pb-3 border-b border-slate-200 dark:border-slate-800">
+              <div className="flex items-center justify-between pb-3 border-b admin-border">
                 <div className="flex items-center gap-2">
                   <ShieldCheck className="w-5 h-5 text-amber-500" />
-                  <span className="font-bold text-sm text-slate-900 dark:text-white">بخش‌های پنل ادمین</span>
+                  <span className="font-bold text-sm admin-ink">بخش‌های پنل ادمین</span>
                 </div>
                 <button
                   onClick={() => setIsMobileDrawerOpen(false)}
-                  className="p-1.5 rounded-lg text-slate-400 hover:text-slate-800 dark:hover:text-white hover:bg-slate-100 dark:hover:bg-slate-800 transition-colors"
+                  className="p-1.5 rounded-lg admin-muted hover:admin-ink hover:admin-soft transition-colors"
                 >
                   <X className="w-5 h-5" />
                 </button>
@@ -546,10 +567,10 @@ export const AdminPanel: React.FC<AdminPanelProps> = ({
                       }}
                       className={`w-full flex items-center justify-between gap-3 px-3.5 py-3 rounded-xl text-xs font-bold transition-all text-right cursor-pointer ${
                         isActive
-                          ? "bg-emerald-600 text-white shadow-sm"
+                          ? "admin-primary admin-ink shadow-sm"
                           : isDark
-                          ? "text-slate-300 hover:text-white hover:bg-slate-800/80"
-                          : "text-slate-700 hover:text-slate-900 hover:bg-slate-100"
+                          ? "admin-muted hover:admin-ink hover:admin-soft"
+                          : "admin-ink hover:admin-ink hover:admin-soft"
                       }`}
                     >
                       <div className="flex items-center gap-2.5">
@@ -560,10 +581,10 @@ export const AdminPanel: React.FC<AdminPanelProps> = ({
                         <span
                           className={`px-1.5 py-0.5 rounded-md text-[10px] font-mono ${
                             isActive
-                              ? "bg-white/20 text-white"
+                              ? "admin-surface admin-ink"
                               : isDark
-                              ? "bg-slate-800 text-emerald-400"
-                              : "bg-emerald-50 text-emerald-700 border border-emerald-200"
+                              ? "admin-soft admin-accent"
+                              : "admin-accent-soft admin-accent border admin-accent-border"
                           }`}
                         >
                           {item.badge}
@@ -575,20 +596,20 @@ export const AdminPanel: React.FC<AdminPanelProps> = ({
               </nav>
             </div>
 
-            <div className="pt-4 border-t border-slate-200 dark:border-slate-800 space-y-2">
+            <div className="pt-4 border-t admin-border space-y-2">
               <button
                 onClick={toggleTheme}
-                className="w-full flex items-center justify-between px-3 py-2.5 rounded-xl text-xs font-semibold bg-slate-100 dark:bg-slate-800 text-slate-700 dark:text-slate-300 cursor-pointer"
+                className="w-full flex items-center justify-between px-3 py-2.5 rounded-xl text-xs font-semibold admin-soft admin-ink admin-muted cursor-pointer"
               >
                 <span className="flex items-center gap-2">
-                  {isDark ? <Sun className="w-4 h-4 text-amber-400" /> : <Moon className="w-4 h-4 text-indigo-500" />}
+                  {isDark ? <Sun className="w-4 h-4 text-amber-400" /> : <Moon className="w-4 h-4 admin-accent" />}
                   <span>حالت نمایش ({isDark ? "تاریک" : "روشن"})</span>
                 </span>
-                <span className="text-[11px] text-slate-500 dark:text-slate-400">تغییر</span>
+                <span className="text-[11px] admin-muted">تغییر</span>
               </button>
               <button
-                onClick={onBackToPortal}
-                className="w-full py-2.5 rounded-xl bg-slate-200 dark:bg-slate-800 text-slate-800 dark:text-white text-xs font-bold cursor-pointer"
+                onClick={() => leavePanel(onBackToPortal)}
+                className="w-full py-2.5 rounded-xl admin-soft admin-ink text-xs font-bold cursor-pointer"
               >
                 بازگشت به سایت اصلی
               </button>
@@ -601,14 +622,14 @@ export const AdminPanel: React.FC<AdminPanelProps> = ({
       <div className="max-w-7xl mx-auto w-full px-4 sm:px-6 py-6 flex-1 flex flex-col lg:flex-row gap-6">
         {/* Mobile Navigation Trigger Card */}
         <div className={`lg:hidden w-full p-3 rounded-2xl border flex items-center justify-between gap-3 ${
-          isDark ? "bg-slate-900 border-slate-800 text-white" : "bg-white border-slate-200 text-slate-900 shadow-xs"
+          isDark ? "admin-surface admin-border admin-ink" : "admin-surface admin-border admin-ink shadow-xs"
         }`}>
           <div className="flex items-center gap-2.5 min-w-0">
-            <div className="w-8 h-8 rounded-xl bg-emerald-500/15 border border-emerald-500/30 flex items-center justify-center text-emerald-600 dark:text-emerald-400 shrink-0">
+            <div className="w-8 h-8 rounded-xl admin-accent-soft border admin-accent-border flex items-center justify-center admin-accent shrink-0">
               <CurrentTabIcon className="w-4 h-4" />
             </div>
             <div className="min-w-0">
-              <div className="text-[10px] text-slate-500 dark:text-slate-400">بخش در حال مشاهده:</div>
+              <div className="text-[10px] admin-muted">بخش در حال مشاهده:</div>
               <div className="text-xs font-bold truncate">
                 {currentNavItem.label}
               </div>
@@ -617,7 +638,7 @@ export const AdminPanel: React.FC<AdminPanelProps> = ({
           <button
             type="button"
             onClick={() => setIsMobileDrawerOpen(true)}
-            className="flex items-center gap-1.5 px-3 py-2 rounded-xl bg-emerald-600 hover:bg-emerald-500 text-white text-xs font-bold transition-colors cursor-pointer shrink-0 shadow-xs"
+            className="flex items-center gap-1.5 px-3 py-2 rounded-xl admin-primary hover:admin-primary admin-ink text-xs font-bold transition-colors cursor-pointer shrink-0 shadow-xs"
           >
             <Menu className="w-4 h-4" />
             <span>منوی بخش‌ها</span>
@@ -627,7 +648,7 @@ export const AdminPanel: React.FC<AdminPanelProps> = ({
         {/* Desktop Sidebar Navigation */}
         <aside className="hidden lg:block lg:w-64 shrink-0 space-y-2">
           <div className={`p-2 rounded-2xl border flex flex-col gap-1 ${
-            isDark ? "bg-slate-900/90 border-slate-800" : "bg-white border-slate-200 shadow-xs"
+            isDark ? "admin-surface admin-border" : "admin-surface admin-border shadow-xs"
           }`}>
             {navItems.map((item) => {
               const Icon = item.icon;
@@ -638,10 +659,8 @@ export const AdminPanel: React.FC<AdminPanelProps> = ({
                   onClick={() => setActiveTab(item.id as AdminTab)}
                   className={`flex items-center justify-between gap-2.5 px-3.5 py-2.5 rounded-xl text-xs font-bold transition-all whitespace-nowrap cursor-pointer ${
                     isActive
-                      ? "bg-emerald-600 text-white shadow-sm"
-                      : isDark
-                      ? "text-slate-400 hover:text-white hover:bg-slate-800/70"
-                      : "text-slate-600 hover:text-slate-900 hover:bg-slate-100"
+                      ? "admin-primary admin-ink shadow-sm"
+                      : "admin-muted hover:admin-ink hover:admin-soft"
                   }`}
                 >
                   <span className="flex items-center gap-2">
@@ -652,10 +671,10 @@ export const AdminPanel: React.FC<AdminPanelProps> = ({
                     <span
                       className={`px-1.5 py-0.5 rounded-md text-[10px] ${
                         isActive
-                          ? "bg-white/20 text-white"
+                          ? "admin-surface admin-ink"
                           : isDark
-                          ? "bg-slate-800 text-emerald-400"
-                          : "bg-emerald-50 text-emerald-700 border border-emerald-200"
+                          ? "admin-soft admin-accent"
+                          : "admin-accent-soft admin-accent border admin-accent-border"
                       }`}
                     >
                       {item.badge}
@@ -666,38 +685,10 @@ export const AdminPanel: React.FC<AdminPanelProps> = ({
             })}
           </div>
 
-          {/* Server Status Card */}
-          <div className={`p-4 rounded-2xl border space-y-2.5 text-xs ${
-            isDark ? "bg-slate-900/70 border-slate-800" : "bg-white border-slate-200 shadow-xs"
-          }`}>
-            <div className="flex items-center gap-2 font-bold text-emerald-600 dark:text-emerald-400">
-              <Server className="w-4 h-4" />
-              <span>وضعیت بک‌اند هاست PHP</span>
-            </div>
-            <div className="space-y-1.5 text-[11px] text-slate-500 dark:text-slate-400">
-              <div className="flex justify-between">
-                <span>موتور ذخیره‌سازی:</span>
-                <span className="text-slate-800 dark:text-slate-200 font-mono font-medium">
-                  {dashboard?.serverInfo?.storageEngine || "MySQL (cPanel)"}
-                </span>
-              </div>
-              <div className="flex justify-between">
-                <span>نسخه PHP:</span>
-                <span className="text-slate-800 dark:text-slate-200 font-mono font-medium">
-                  {dashboard?.serverInfo?.phpVersion || "8.x"}
-                </span>
-              </div>
-              <div className="flex justify-between">
-                <span>محافظت فایل‌ها:</span>
-                <span className="text-emerald-600 dark:text-emerald-400 font-semibold">.htaccess Active</span>
-              </div>
-              <div className="flex justify-between">
-                <span>کلید Gemini AI:</span>
-                <span className={dashboard?.serverInfo?.hasGeminiKey ? "text-emerald-600 dark:text-emerald-400 font-semibold" : "text-amber-600 dark:text-amber-400 font-semibold"}>
-                  {dashboard?.serverInfo?.hasGeminiKey ? "تنظیم شده" : "پیش‌فرض (گوگل)"}
-                </span>
-              </div>
-            </div>
+          <div className="admin-card space-y-3 text-xs">
+            <div className="flex items-center gap-2 font-bold admin-accent"><Server size={16} /> ارتباط با سرور</div>
+            <p className="admin-muted leading-6">{loading ? "در حال دریافت اطلاعات…" : dashboard ? "اطلاعات از سرور دریافت شد." : "پاسخی دریافت نشد. اتصال و نشست مدیریت را بررسی کنید."}</p>
+            {dashboard?.serverInfo?.phpVersion && <div className="flex justify-between admin-muted"><span>نسخه PHP</span><span dir="ltr" className="font-mono">{dashboard.serverInfo.phpVersion}</span></div>}
           </div>
         </aside>
 
@@ -707,23 +698,23 @@ export const AdminPanel: React.FC<AdminPanelProps> = ({
           {activeTab === "overview" && (
             <div className="space-y-6">
               <div className="grid grid-cols-2 sm:grid-cols-4 gap-3 sm:gap-4">
-                <div className="p-4 rounded-2xl bg-slate-900 border border-slate-800 space-y-1.5">
-                  <div className="flex items-center justify-between text-slate-400 text-xs">
+                <div className="p-4 rounded-2xl admin-surface border admin-border space-y-1.5">
+                  <div className="flex items-center justify-between admin-muted text-xs">
                     <span>کاربران ثبت‌نامی</span>
-                    <Users className="w-4 h-4 text-emerald-400" />
+                    <Users className="w-4 h-4 admin-accent" />
                   </div>
-                  <div className="text-2xl font-extrabold text-white">
+                  <div className="text-2xl font-extrabold admin-ink">
                     {toPersianDigits(users.length)}
                   </div>
-                  <div className="text-[11px] text-emerald-400">همگام‌سازی ابری فعال</div>
+                  <div className="text-[11px] admin-accent">همگام‌سازی ابری فعال</div>
                 </div>
 
-                <div className="p-4 rounded-2xl bg-slate-900 border border-slate-800 space-y-1.5">
-                  <div className="flex items-center justify-between text-slate-400 text-xs">
+                <div className="p-4 rounded-2xl admin-surface border admin-border space-y-1.5">
+                  <div className="flex items-center justify-between admin-muted text-xs">
                     <span>درخواست‌های سازمانی و دوره‌ها</span>
                     <Inbox className="w-4 h-4 text-amber-400" />
                   </div>
-                  <div className="text-2xl font-extrabold text-white">
+                  <div className="text-2xl font-extrabold admin-ink">
                     {toPersianDigits(leads.length)}
                   </div>
                   <div className="text-[11px] text-amber-400">
@@ -731,62 +722,48 @@ export const AdminPanel: React.FC<AdminPanelProps> = ({
                   </div>
                 </div>
 
-                <div className="p-4 rounded-2xl bg-slate-900 border border-slate-800 space-y-1.5">
-                  <div className="flex items-center justify-between text-slate-400 text-xs">
+                <div className="p-4 rounded-2xl admin-surface border admin-border space-y-1.5">
+                  <div className="flex items-center justify-between admin-muted text-xs">
                     <span>هایلایت‌های ابری کاربران</span>
-                    <Highlighter className="w-4 h-4 text-purple-400" />
+                    <Highlighter className="w-4 h-4 admin-accent" />
                   </div>
-                  <div className="text-2xl font-extrabold text-white">
+                  <div className="text-2xl font-extrabold admin-ink">
                     {toPersianDigits(totalHighlights)}
                   </div>
-                  <div className="text-[11px] text-slate-400">ذخیره‌شده در سرور</div>
+                  <div className="text-[11px] admin-muted">ذخیره‌شده در سرور</div>
                 </div>
 
-                <div className="p-4 rounded-2xl bg-slate-900 border border-slate-800 space-y-1.5">
-                  <div className="flex items-center justify-between text-slate-400 text-xs">
+                <div className="p-4 rounded-2xl admin-surface border admin-border space-y-1.5">
+                  <div className="flex items-center justify-between admin-muted text-xs">
                     <span>واژگان ذخیره‌شده کاربران</span>
-                    <Bookmark className="w-4 h-4 text-blue-400" />
+                    <Bookmark className="w-4 h-4 admin-accent" />
                   </div>
-                  <div className="text-2xl font-extrabold text-white">
+                  <div className="text-2xl font-extrabold admin-ink">
                     {toPersianDigits(totalVocab)}
                   </div>
-                  <div className="text-[11px] text-slate-400">در بانک واژگان ابری</div>
+                  <div className="text-[11px] admin-muted">در بانک واژگان ابری</div>
                 </div>
               </div>
 
-              {/* Quick Guide for cPanel Hosting */}
-              <div className="p-5 rounded-2xl bg-slate-900 border border-slate-800 space-y-3">
-                <div className="flex items-center gap-2 text-sm font-bold text-emerald-400">
-                  <Sparkles className="w-4 h-4" />
-                  <span>معماری یکپارچه بدون نیاز به کانفیگ روی هاست cPanel PHP</span>
-                </div>
-                <p className="text-xs text-slate-300 leading-relaxed">
-                  تمامی اطلاعات کاربران، رمزهای عبور هش‌شده (Bcrypt)، هایلایت‌ها، واژگان، پیشرفت فصل‌ها و فرم‌های ثبت‌نامی سایت به‌صورت خودکار توسط فایل‌های PHP داخل پوشه{" "}
-                  <code className="px-1.5 py-0.5 rounded bg-slate-950 text-emerald-400 font-mono">
-                    public/api/
-                  </code>{" "}
-                  در دیتابیس MySQL هاست شما ذخیره می‌شوند و پوشه اندپوینت‌ها با{" "}
-                  <code className="px-1.5 py-0.5 rounded bg-slate-950 text-amber-300 font-mono">
-                    .htaccess (Deny from all)
-                  </code>{" "}
-                  در برابر دسترسی مستقیم محافظت شده است.
-                </p>
+              <div className="admin-card flex items-center justify-between gap-4 flex-wrap">
+                <div><h3 className="font-bold text-sm">محتوای تازه، از یک منبع معتبر</h3><p className="text-xs admin-muted mt-2">پیش‌نویس بسازید، بازبینی کنید و برای انتشار آماده شوید.</p></div>
+                <button onClick={() => setActiveTab("publisher")} className="admin-action admin-primary"><Sparkles size={16} /> ساخت پیش‌نویس</button>
               </div>
 
               {/* Recent Leads & Recent Users */}
               <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
-                <div className="p-5 rounded-2xl bg-slate-900 border border-slate-800 space-y-4">
+                <div className="p-5 rounded-2xl admin-surface border admin-border space-y-4">
                   <div className="flex items-center justify-between">
-                    <h3 className="text-sm font-bold text-white">آخرین درخواست‌های ثبت‌شده در پورتال</h3>
+                    <h3 className="text-sm font-bold admin-ink">آخرین درخواست‌های ثبت‌شده در پورتال</h3>
                     <button
                       onClick={() => setActiveTab("leads")}
-                      className="text-xs text-emerald-400 hover:underline cursor-pointer"
+                      className="text-xs admin-accent hover:underline cursor-pointer"
                     >
                       مشاهده همه
                     </button>
                   </div>
                   {leads.length === 0 ? (
-                    <p className="text-xs text-slate-500 py-6 text-center">
+                    <p className="text-xs admin-muted py-6 text-center">
                       هنوز درخواستی در فرم‌های مشاوره، دوره‌ها یا بتا ثبت نشده است.
                     </p>
                   ) : (
@@ -794,15 +771,15 @@ export const AdminPanel: React.FC<AdminPanelProps> = ({
                       {leads.slice(0, 4).map((l) => (
                         <div
                           key={l.id}
-                          className="p-3 rounded-xl bg-slate-950 border border-slate-800 flex items-center justify-between gap-3 text-xs"
+                          className="p-3 rounded-xl admin-canvas border admin-border flex items-center justify-between gap-3 text-xs"
                         >
                           <div className="min-w-0">
-                            <div className="font-bold text-white truncate">{l.name}</div>
-                            <div className="text-[11px] text-slate-400 truncate">
+                            <div className="font-bold admin-ink truncate">{l.name}</div>
+                            <div className="text-[11px] admin-muted truncate">
                               {l.subject || l.type} — {l.contact}
                             </div>
                           </div>
-                          <span className="px-2 py-0.5 rounded-md bg-emerald-500/10 text-emerald-300 border border-emerald-500/30 text-[10px] shrink-0">
+                          <span className="px-2 py-0.5 rounded-md admin-accent-soft admin-accent border admin-accent-border text-[10px] shrink-0">
                             {l.status === "new" ? "جدید" : l.status}
                           </span>
                         </div>
@@ -811,12 +788,12 @@ export const AdminPanel: React.FC<AdminPanelProps> = ({
                   )}
                 </div>
 
-                <div className="p-5 rounded-2xl bg-slate-900 border border-slate-800 space-y-4">
+                <div className="p-5 rounded-2xl admin-surface border admin-border space-y-4">
                   <div className="flex items-center justify-between">
-                    <h3 className="text-sm font-bold text-white">کاربران و وضعیت همگام‌سازی</h3>
+                    <h3 className="text-sm font-bold admin-ink">کاربران و وضعیت همگام‌سازی</h3>
                     <button
                       onClick={() => setActiveTab("users")}
-                      className="text-xs text-emerald-400 hover:underline cursor-pointer"
+                      className="text-xs admin-accent hover:underline cursor-pointer"
                     >
                       مدیریت کاربران
                     </button>
@@ -825,20 +802,20 @@ export const AdminPanel: React.FC<AdminPanelProps> = ({
                     {users.slice(0, 4).map((u) => (
                       <div
                         key={u.id}
-                        className="p-3 rounded-xl bg-slate-950 border border-slate-800 flex items-center justify-between gap-3 text-xs"
+                        className="p-3 rounded-xl admin-canvas border admin-border flex items-center justify-between gap-3 text-xs"
                       >
                         <div className="min-w-0">
                           <div className="flex items-center gap-2">
-                            <span className="font-bold text-white truncate">{u.name}</span>
-                            <span className="text-[10px] px-1.5 py-0.5 rounded bg-slate-800 text-slate-300">
+                            <span className="font-bold admin-ink truncate">{u.name}</span>
+                            <span className="text-[10px] px-1.5 py-0.5 rounded admin-soft admin-muted">
                               {u.role === "admin" ? "مدیر" : "کاربر"}
                             </span>
                           </div>
-                          <div className="text-[11px] text-slate-400 font-mono truncate">
+                          <div className="text-[11px] admin-muted font-mono truncate">
                             {u.email}
                           </div>
                         </div>
-                        <div className="text-left text-[11px] text-slate-400 shrink-0">
+                        <div className="text-left text-[11px] admin-muted shrink-0">
                           <div>{toPersianDigits(u.syncData?.highlights?.length || 0)} هایلایت</div>
                           <div>{toPersianDigits(u.syncData?.savedWords?.length || 0)} واژه</div>
                         </div>
@@ -852,20 +829,20 @@ export const AdminPanel: React.FC<AdminPanelProps> = ({
 
           {/* 2. LEADS & SUBMISSIONS CRM TAB */}
           {activeTab === "leads" && (
-            <div className="p-5 sm:p-6 rounded-2xl bg-slate-900 border border-slate-800 space-y-5">
-              <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 border-b border-slate-800 pb-4">
+            <div className="p-5 sm:p-6 rounded-2xl admin-surface border admin-border space-y-5">
+              <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 border-b admin-border pb-4">
                 <div>
-                  <h2 className="text-base font-extrabold text-white">
+                  <h2 className="text-base font-extrabold admin-ink">
                     مدیریت درخواست‌های مشاوره، ثبت‌نام دوره‌ها و بتای آنتی‌استیلر
                   </h2>
-                  <p className="text-xs text-slate-400 mt-0.5">
+                  <p className="text-xs admin-muted mt-0.5">
                     تمامی فرم‌هایی که بازدیدکنندگان در سایت پر می‌کنند مستقیماً در این بخش ثبت می‌شوند.
                   </p>
                 </div>
                 {leads.length > 0 && (
                   <button
                     onClick={handleExportLeadsCsv}
-                    className="px-3.5 py-2 rounded-xl bg-emerald-600 hover:bg-emerald-500 text-white text-xs font-bold flex items-center gap-1.5 cursor-pointer self-start"
+                    className="px-3.5 py-2 rounded-xl admin-primary hover:admin-primary admin-ink text-xs font-bold flex items-center gap-1.5 cursor-pointer self-start"
                   >
                     <Download className="w-3.5 h-3.5" />
                     <span>خروجی اکسل (CSV)</span>
@@ -886,8 +863,8 @@ export const AdminPanel: React.FC<AdminPanelProps> = ({
                     onClick={() => setLeadTypeFilter(f.id)}
                     className={`px-3 py-1.5 rounded-xl border font-semibold cursor-pointer ${
                       leadTypeFilter === f.id
-                        ? "bg-emerald-600 border-emerald-500 text-white"
-                        : "bg-slate-950 border-slate-800 text-slate-400 hover:text-white"
+                        ? "admin-primary admin-accent-border admin-ink"
+                        : "admin-canvas admin-border admin-muted hover:admin-ink"
                     }`}
                   >
                     {f.label}
@@ -897,7 +874,7 @@ export const AdminPanel: React.FC<AdminPanelProps> = ({
                 <select
                   value={leadStatusFilter}
                   onChange={(e) => setLeadStatusFilter(e.target.value)}
-                  className="px-3 py-1.5 rounded-xl bg-slate-950 border border-slate-800 text-slate-300 text-xs"
+                  className="px-3 py-1.5 rounded-xl admin-canvas border admin-border admin-muted text-xs"
                 >
                   <option value="all">همه وضعیت‌ها</option>
                   <option value="new">جدید</option>
@@ -908,7 +885,7 @@ export const AdminPanel: React.FC<AdminPanelProps> = ({
               </div>
 
               {filteredLeads.length === 0 ? (
-                <div className="py-12 text-center text-xs text-slate-500">
+                <div className="py-12 text-center text-xs admin-muted">
                   درخواستی مطابق با فیلتر انتخابی یافت نشد.
                 </div>
               ) : (
@@ -923,29 +900,29 @@ export const AdminPanel: React.FC<AdminPanelProps> = ({
                     return (
                       <div
                         key={lead.id}
-                        className="p-4 rounded-2xl bg-slate-950 border border-slate-800 space-y-3"
+                        className="p-4 rounded-2xl admin-canvas border admin-border space-y-3"
                       >
                         <div className="flex flex-wrap items-start justify-between gap-3">
                           <div className="space-y-1">
                             <div className="flex flex-wrap items-center gap-2">
-                              <span className="font-bold text-sm text-white">{lead.name}</span>
-                              <span className="px-2 py-0.5 rounded-md bg-emerald-500/15 text-emerald-300 border border-emerald-500/30 text-[10px] font-bold">
+                              <span className="font-bold text-sm admin-ink">{lead.name}</span>
+                              <span className="px-2 py-0.5 rounded-md admin-accent-soft admin-accent border admin-accent-border text-[10px] font-bold">
                                 {typeLabels[lead.type] || lead.type}
                               </span>
                               {lead.trackingCode && (
-                                <span className="px-2 py-0.5 rounded-md bg-slate-900 border border-slate-800 text-slate-400 font-mono text-[10px]">
+                                <span className="px-2 py-0.5 rounded-md admin-surface border admin-border admin-muted font-mono text-[10px]">
                                   {lead.trackingCode}
                                 </span>
                               )}
                             </div>
-                            <div className="text-xs text-slate-300">
+                            <div className="text-xs admin-muted">
                               تماس:{" "}
-                              <span className="font-mono text-emerald-400">{lead.contact}</span>
+                              <span className="font-mono admin-accent">{lead.contact}</span>
                               {lead.organization ? ` | سازمان: ${lead.organization}` : ""}
                               {lead.subject ? ` | موضوع: ${lead.subject}` : ""}
                             </div>
                             {lead.details && (
-                              <p className="text-xs text-slate-400 bg-slate-900/80 p-2.5 rounded-xl border border-slate-800/80 mt-1">
+                              <p className="text-xs admin-muted admin-surface p-2.5 rounded-xl border admin-border mt-1">
                                 {lead.details}
                               </p>
                             )}
@@ -960,7 +937,7 @@ export const AdminPanel: React.FC<AdminPanelProps> = ({
                                   e.target.value as PortalLead["status"]
                                 )
                               }
-                              className="px-2.5 py-1.5 rounded-xl bg-slate-900 border border-slate-700 text-xs text-slate-200"
+                              className="px-2.5 py-1.5 rounded-xl admin-surface border admin-border text-xs admin-ink"
                             >
                               <option value="new">جدید</option>
                               <option value="reviewing">در حال بررسی</option>
@@ -978,7 +955,7 @@ export const AdminPanel: React.FC<AdminPanelProps> = ({
                         </div>
 
                         {/* Admin Note Input */}
-                        <div className="flex items-center gap-2 pt-2 border-t border-slate-900">
+                        <div className="flex items-center gap-2 pt-2 border-t admin-border">
                           <input
                             type="text"
                             defaultValue={lead.adminNote || ""}
@@ -988,9 +965,9 @@ export const AdminPanel: React.FC<AdminPanelProps> = ({
                                 handleUpdateLeadNote(lead.id, e.target.value);
                               }
                             }}
-                            className="flex-1 px-3 py-1.5 rounded-xl bg-slate-900 border border-slate-800 text-xs text-slate-200 placeholder-slate-500 focus:outline-none focus:border-emerald-500"
+                            className="flex-1 px-3 py-1.5 rounded-xl admin-surface border admin-border text-xs admin-ink placeholder-slate-500 focus:outline-none focus:admin-accent-border"
                           />
-                          <span className="text-[10px] text-slate-500 shrink-0">
+                          <span className="text-[10px] admin-muted shrink-0">
                             {new Date(lead.createdAt).toLocaleDateString("fa-IR")}
                           </span>
                         </div>
@@ -1008,10 +985,10 @@ export const AdminPanel: React.FC<AdminPanelProps> = ({
               {/* Create New User Form */}
               <form
                 onSubmit={handleCreateUser}
-                className="p-5 rounded-2xl bg-slate-900 border border-slate-800 space-y-4"
+                className="p-5 rounded-2xl admin-surface border admin-border space-y-4"
               >
-                <div className="flex items-center gap-2 text-sm font-bold text-white">
-                  <UserPlus className="w-4 h-4 text-emerald-400" />
+                <div className="flex items-center gap-2 text-sm font-bold admin-ink">
+                  <UserPlus className="w-4 h-4 admin-accent" />
                   <span>افزودن کاربر یا مدیر جدید</span>
                 </div>
                 <div className="grid grid-cols-1 sm:grid-cols-4 gap-3">
@@ -1021,7 +998,7 @@ export const AdminPanel: React.FC<AdminPanelProps> = ({
                     value={newUserName}
                     onChange={(e) => setNewUserName(e.target.value)}
                     placeholder="نام و نام خانوادگی"
-                    className="px-3.5 py-2 rounded-xl bg-slate-950 border border-slate-800 text-xs text-white"
+                    className="px-3.5 py-2 rounded-xl admin-canvas border admin-border text-xs admin-ink"
                   />
                   <input
                     type="email"
@@ -1029,7 +1006,7 @@ export const AdminPanel: React.FC<AdminPanelProps> = ({
                     value={newUserEmail}
                     onChange={(e) => setNewUserEmail(e.target.value)}
                     placeholder="ایمیل کاربر"
-                    className="px-3.5 py-2 rounded-xl bg-slate-950 border border-slate-800 text-xs text-white font-mono"
+                    className="px-3.5 py-2 rounded-xl admin-canvas border admin-border text-xs admin-ink font-mono"
                     style={{ direction: "ltr", textAlign: "left" }}
                   />
                   <input
@@ -1039,21 +1016,21 @@ export const AdminPanel: React.FC<AdminPanelProps> = ({
                     value={newUserPass}
                     onChange={(e) => setNewUserPass(e.target.value)}
                     placeholder="رمز عبور (حداقل ۶ کاراکتر)"
-                    className="px-3.5 py-2 rounded-xl bg-slate-950 border border-slate-800 text-xs text-white font-mono"
+                    className="px-3.5 py-2 rounded-xl admin-canvas border admin-border text-xs admin-ink font-mono"
                     style={{ direction: "ltr", textAlign: "left" }}
                   />
                   <div className="flex gap-2">
                     <select
                       value={newUserRole}
                       onChange={(e) => setNewUserRole(e.target.value as "user" | "admin")}
-                      className="px-3 py-2 rounded-xl bg-slate-950 border border-slate-800 text-xs text-slate-200"
+                      className="px-3 py-2 rounded-xl admin-canvas border admin-border text-xs admin-ink"
                     >
                       <option value="user">کاربر عادی</option>
                       <option value="admin">مدیر ارشد</option>
                     </select>
                     <button
                       type="submit"
-                      className="flex-1 py-2 px-3 rounded-xl bg-emerald-600 hover:bg-emerald-500 text-white text-xs font-bold cursor-pointer"
+                      className="flex-1 py-2 px-3 rounded-xl admin-primary hover:admin-primary admin-ink text-xs font-bold cursor-pointer"
                     >
                       ایجاد
                     </button>
@@ -1062,19 +1039,19 @@ export const AdminPanel: React.FC<AdminPanelProps> = ({
               </form>
 
               {/* Users List */}
-              <div className="p-5 rounded-2xl bg-slate-900 border border-slate-800 space-y-4">
+              <div className="p-5 rounded-2xl admin-surface border admin-border space-y-4">
                 <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
-                  <h2 className="text-sm font-bold text-white">
+                  <h2 className="text-sm font-bold admin-ink">
                     فهرست کاربران ثبت‌نام‌شده ({toPersianDigits(filteredUsers.length)})
                   </h2>
                   <div className="relative w-full sm:w-64">
-                    <Search className="w-3.5 h-3.5 text-slate-500 absolute right-3 top-1/2 -translate-y-1/2" />
+                    <Search className="w-3.5 h-3.5 admin-muted absolute right-3 top-1/2 -translate-y-1/2" />
                     <input
                       type="text"
                       value={userSearch}
                       onChange={(e) => setUserSearch(e.target.value)}
                       placeholder="جستجوی نام یا ایمیل..."
-                      className="w-full pr-9 pl-3 py-1.5 rounded-xl bg-slate-950 border border-slate-800 text-xs text-white"
+                      className="w-full pr-9 pl-3 py-1.5 rounded-xl admin-canvas border admin-border text-xs admin-ink"
                     />
                   </div>
                 </div>
@@ -1085,17 +1062,17 @@ export const AdminPanel: React.FC<AdminPanelProps> = ({
                     return (
                       <div
                         key={u.id}
-                        className="p-4 rounded-2xl bg-slate-950 border border-slate-800 space-y-3"
+                        className="p-4 rounded-2xl admin-canvas border admin-border space-y-3"
                       >
                         <div className="flex flex-wrap items-center justify-between gap-3">
                           <div className="space-y-1">
                             <div className="flex items-center gap-2">
-                              <span className="font-bold text-sm text-white">{u.name}</span>
+                              <span className="font-bold text-sm admin-ink">{u.name}</span>
                               <span
                                 className={`px-2 py-0.5 rounded-md text-[10px] font-bold ${
                                   u.role === "admin"
                                     ? "bg-amber-500/15 text-amber-300 border border-amber-500/30"
-                                    : "bg-emerald-500/15 text-emerald-300 border border-emerald-500/30"
+                                    : "admin-accent-soft admin-accent border admin-accent-border"
                                 }`}
                               >
                                 {u.role === "admin" ? "مدیر ارشد" : "کاربر"}
@@ -1106,23 +1083,23 @@ export const AdminPanel: React.FC<AdminPanelProps> = ({
                                 </span>
                               )}
                             </div>
-                            <div className="text-xs text-slate-400 font-mono">{u.email}</div>
-                            <div className="flex flex-wrap items-center gap-3 text-[11px] text-slate-400 pt-1">
+                            <div className="text-xs admin-muted font-mono">{u.email}</div>
+                            <div className="flex flex-wrap items-center gap-3 text-[11px] admin-muted pt-1">
                               <span>
                                 هایلایت‌ها:{" "}
-                                <strong className="text-slate-200">
+                                <strong className="admin-ink">
                                   {toPersianDigits(u.syncData?.highlights?.length || 0)}
                                 </strong>
                               </span>
                               <span>
                                 واژگان:{" "}
-                                <strong className="text-slate-200">
+                                <strong className="admin-ink">
                                   {toPersianDigits(u.syncData?.savedWords?.length || 0)}
                                 </strong>
                               </span>
                               {lastProg && (
-                                <span className="text-emerald-400">
-                                  آخرین فصل مطالعه: {lastProg.chapterId} ({toPersianDigits(Math.round(lastProg.scrollProgress))}%)
+                                <span className="admin-accent">
+                                  آخرین فصل مطالعه: {lastProg.chapterId}
                                 </span>
                               )}
                             </div>
@@ -1131,7 +1108,7 @@ export const AdminPanel: React.FC<AdminPanelProps> = ({
                           <div className="flex flex-wrap items-center gap-2 text-xs">
                             <button
                               onClick={() => handleToggleUserRole(u)}
-                              className="px-2.5 py-1.5 rounded-xl bg-slate-900 hover:bg-slate-800 border border-slate-700 text-slate-200 cursor-pointer"
+                              className="px-2.5 py-1.5 rounded-xl admin-surface hover:admin-soft border admin-border admin-ink cursor-pointer"
                             >
                               {u.role === "admin" ? "تغییر به کاربر" : "ارتقا به مدیر"}
                             </button>
@@ -1139,7 +1116,7 @@ export const AdminPanel: React.FC<AdminPanelProps> = ({
                               onClick={() =>
                                 setResetPassUserId(resetPassUserId === u.id ? null : u.id)
                               }
-                              className="px-2.5 py-1.5 rounded-xl bg-slate-900 hover:bg-slate-800 border border-slate-700 text-amber-300 flex items-center gap-1 cursor-pointer"
+                              className="px-2.5 py-1.5 rounded-xl admin-surface hover:admin-soft border admin-border text-amber-300 flex items-center gap-1 cursor-pointer"
                             >
                               <KeyRound className="w-3.5 h-3.5" />
                               <span>رمز جدید</span>
@@ -1148,11 +1125,11 @@ export const AdminPanel: React.FC<AdminPanelProps> = ({
                               <>
                                 <button
                                   onClick={() => handleToggleUserStatus(u)}
-                                  className="p-1.5 rounded-xl bg-slate-900 hover:bg-slate-800 border border-slate-700 text-slate-300 cursor-pointer"
+                                  className="p-1.5 rounded-xl admin-surface hover:admin-soft border admin-border admin-muted cursor-pointer"
                                   title={u.status === "suspended" ? "فعال‌سازی حساب" : "مسدود کردن"}
                                 >
                                   {u.status === "suspended" ? (
-                                    <Check className="w-4 h-4 text-emerald-400" />
+                                    <Check className="w-4 h-4 admin-accent" />
                                   ) : (
                                     <Ban className="w-4 h-4 text-amber-400" />
                                   )}
@@ -1170,19 +1147,19 @@ export const AdminPanel: React.FC<AdminPanelProps> = ({
                         </div>
 
                         {resetPassUserId === u.id && (
-                          <div className="pt-2 border-t border-slate-900 flex items-center gap-2">
+                          <div className="pt-2 border-t admin-border flex items-center gap-2">
                             <input
                               type="password"
                               value={resetPassValue}
                               onChange={(e) => setResetPassValue(e.target.value)}
                               placeholder="رمز عبور جدید برای این کاربر (حداقل ۶ کاراکتر)"
-                              className="flex-1 px-3 py-1.5 rounded-xl bg-slate-900 border border-slate-800 text-xs text-white font-mono"
+                              className="flex-1 px-3 py-1.5 rounded-xl admin-surface border admin-border text-xs admin-ink font-mono"
                               style={{ direction: "ltr", textAlign: "left" }}
                             />
                             <button
                               type="button"
                               onClick={() => handleResetUserPassword(u.id)}
-                              className="px-3 py-1.5 rounded-xl bg-emerald-600 text-white text-xs font-bold cursor-pointer"
+                              className="px-3 py-1.5 rounded-xl admin-primary admin-ink text-xs font-bold cursor-pointer"
                             >
                               ثبت رمز جدید
                             </button>
@@ -1198,15 +1175,15 @@ export const AdminPanel: React.FC<AdminPanelProps> = ({
 
           {/* 4. PODCASTS & BOOKS MANAGEMENT TAB */}
           {activeTab === "podcasts" && settingsDraft && (
-            <div className="p-5 sm:p-6 rounded-2xl bg-slate-900 border border-slate-800 space-y-5">
-              <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 border-b border-slate-800 pb-4">
+            <div className="p-5 sm:p-6 rounded-2xl admin-surface border admin-border space-y-5">
+              <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 border-b admin-border pb-4">
                 <div>
-                  <h2 className="text-base font-extrabold text-white">
+                  <h2 className="text-base font-extrabold admin-ink">
                     مدیریت پادکست فصل‌ها و مسیر فایل‌های صوتی روی هاست
                   </h2>
-                  <p className="text-xs text-slate-400 mt-0.5">
+                  <p className="text-xs admin-muted mt-0.5">
                     به‌صورت پیش‌فرض، پلیر فایل‌های داخل پوشه{" "}
-                    <code className="text-emerald-400 font-mono">
+                    <code className="admin-accent font-mono">
                       public/podcasts/from-day-zero-to-zero-day/
                     </code>{" "}
                     را پخش می‌کند. در صورت تمایل می‌توانید برای هر فصل لینک مستقیم یا CDN سفارشی نیز وارد کنید.
@@ -1215,7 +1192,7 @@ export const AdminPanel: React.FC<AdminPanelProps> = ({
                 <button
                   onClick={() => handleSaveSettings()}
                   disabled={savingSettings}
-                  className="px-4 py-2.5 rounded-xl bg-emerald-600 hover:bg-emerald-500 text-white text-xs font-bold flex items-center gap-1.5 cursor-pointer shrink-0"
+                  className="px-4 py-2.5 rounded-xl admin-primary hover:admin-primary admin-ink text-xs font-bold flex items-center gap-1.5 cursor-pointer shrink-0"
                 >
                   <Save className="w-3.5 h-3.5" />
                   <span>{savingSettings ? "در حال ذخیره..." : "ذخیره تنظیمات پادکست"}</span>
@@ -1230,11 +1207,11 @@ export const AdminPanel: React.FC<AdminPanelProps> = ({
                   return (
                     <div
                       key={ch.id}
-                      className="p-4 rounded-2xl bg-slate-950 border border-slate-800 flex flex-col sm:flex-row sm:items-center justify-between gap-3"
+                      className="p-4 rounded-2xl admin-canvas border admin-border flex flex-col sm:flex-row sm:items-center justify-between gap-3"
                     >
                       <div className="space-y-1 min-w-0">
-                        <div className="text-xs font-bold text-white">{ch.title}</div>
-                        <div className="text-[11px] text-slate-500 font-mono" style={{ direction: "ltr", textAlign: "right" }}>
+                        <div className="text-xs font-bold admin-ink">{ch.title}</div>
+                        <div className="text-[11px] admin-muted font-mono" style={{ direction: "ltr", textAlign: "right" }}>
                           مسیر پیش‌فرض هاست: {defaultPath}
                         </div>
                       </div>
@@ -1256,7 +1233,7 @@ export const AdminPanel: React.FC<AdminPanelProps> = ({
                             });
                           }}
                           placeholder="لینک سفارشی اختیاری (خالی = مسیر پیش‌فرض هاست)"
-                          className="w-full px-3 py-2 rounded-xl bg-slate-900 border border-slate-800 text-xs text-white placeholder-slate-500 font-mono focus:outline-none focus:border-emerald-500"
+                          className="w-full px-3 py-2 rounded-xl admin-surface border admin-border text-xs admin-ink placeholder-slate-500 font-mono focus:outline-none focus:admin-accent-border"
                           style={{ direction: "ltr", textAlign: "left" }}
                         />
                       </div>
@@ -1271,21 +1248,21 @@ export const AdminPanel: React.FC<AdminPanelProps> = ({
           {activeTab === "settings" && settingsDraft && (
             <form
               onSubmit={handleSaveSettings}
-              className="p-5 sm:p-6 rounded-2xl bg-slate-900 border border-slate-800 space-y-6"
+              className="p-5 sm:p-6 rounded-2xl admin-surface border admin-border space-y-6"
             >
-              <div className="flex items-center justify-between border-b border-slate-800 pb-4">
+              <div className="flex items-center justify-between border-b admin-border pb-4">
                 <div>
-                  <h2 className="text-base font-extrabold text-white">
+                  <h2 className="text-base font-extrabold admin-ink">
                     تنظیمات کلی سایت، بنر اطلاعیه و کلید هوش مصنوعی
                   </h2>
-                  <p className="text-xs text-slate-400 mt-0.5">
+                  <p className="text-xs admin-muted mt-0.5">
                     تغییرات این بخش بلافاصله برای تمام بازدیدکنندگان سایت اعمال می‌گردد.
                   </p>
                 </div>
                 <button
                   type="submit"
                   disabled={savingSettings}
-                  className="px-4 py-2.5 rounded-xl bg-emerald-600 hover:bg-emerald-500 text-white text-xs font-bold flex items-center gap-1.5 cursor-pointer"
+                  className="px-4 py-2.5 rounded-xl admin-primary hover:admin-primary admin-ink text-xs font-bold flex items-center gap-1.5 cursor-pointer"
                 >
                   <Save className="w-3.5 h-3.5" />
                   <span>{savingSettings ? "در حال ذخیره..." : "ذخیره تنظیمات"}</span>
@@ -1293,7 +1270,7 @@ export const AdminPanel: React.FC<AdminPanelProps> = ({
               </div>
 
               {/* Global Announcement Banner Config */}
-              <div className="p-4 rounded-2xl bg-slate-950 border border-slate-800 space-y-4">
+              <div className="p-4 rounded-2xl admin-canvas border admin-border space-y-4">
                 <div className="flex items-center justify-between">
                   <div className="flex items-center gap-2 text-xs sm:text-sm font-bold text-amber-400">
                     <Megaphone className="w-4 h-4" />
@@ -1311,13 +1288,13 @@ export const AdminPanel: React.FC<AdminPanelProps> = ({
                       }
                       className="rounded accent-emerald-500 w-4 h-4"
                     />
-                    <span className="font-semibold text-slate-200">نمایش فعال باشد</span>
+                    <span className="font-semibold admin-ink">نمایش فعال باشد</span>
                   </label>
                 </div>
 
                 <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
                   <div>
-                    <label className="text-[11px] text-slate-400 block mb-1">برچسب اطلاعیه</label>
+                    <label className="text-[11px] admin-muted block mb-1">برچسب اطلاعیه</label>
                     <input
                       type="text"
                       value={settingsDraft.announcementBadge}
@@ -1325,11 +1302,11 @@ export const AdminPanel: React.FC<AdminPanelProps> = ({
                         setSettingsDraft({ ...settingsDraft, announcementBadge: e.target.value })
                       }
                       placeholder="مثلاً: خبر ویژه"
-                      className="w-full px-3 py-2 rounded-xl bg-slate-900 border border-slate-800 text-xs text-white"
+                      className="w-full px-3 py-2 rounded-xl admin-surface border admin-border text-xs admin-ink"
                     />
                   </div>
                   <div className="sm:col-span-2">
-                    <label className="text-[11px] text-slate-400 block mb-1">متن اطلاعیه</label>
+                    <label className="text-[11px] admin-muted block mb-1">متن اطلاعیه</label>
                     <input
                       type="text"
                       value={settingsDraft.announcementText}
@@ -1337,24 +1314,24 @@ export const AdminPanel: React.FC<AdminPanelProps> = ({
                         setSettingsDraft({ ...settingsDraft, announcementText: e.target.value })
                       }
                       placeholder="متن اطلاعیه بالای هدر..."
-                      className="w-full px-3 py-2 rounded-xl bg-slate-900 border border-slate-800 text-xs text-white"
+                      className="w-full px-3 py-2 rounded-xl admin-surface border admin-border text-xs admin-ink"
                     />
                   </div>
                 </div>
               </div>
 
               {/* Registration & Default Reader Preferences */}
-              <div className="p-4 rounded-2xl bg-slate-950 border border-slate-800 space-y-4">
-                <div className="text-xs sm:text-sm font-bold text-emerald-400">
+              <div className="p-4 rounded-2xl admin-canvas border admin-border space-y-4">
+                <div className="text-xs sm:text-sm font-bold admin-accent">
                   تنظیمات عضویت کاربران و پیش‌فرض‌های کتابخوان
                 </div>
 
-                <div className="flex items-center justify-between py-2 border-b border-slate-900">
+                <div className="flex items-center justify-between py-2 border-b admin-border">
                   <div>
-                    <div className="text-xs font-semibold text-slate-200">
+                    <div className="text-xs font-semibold admin-ink">
                       امکان ثبت‌نام کاربران جدید
                     </div>
-                    <div className="text-[11px] text-slate-400">
+                    <div className="text-[11px] admin-muted">
                       در صورت غیرفعال کردن، فقط کاربران قبلی و مدیر می‌توانند وارد شوند.
                     </div>
                   </div>
@@ -1370,7 +1347,7 @@ export const AdminPanel: React.FC<AdminPanelProps> = ({
 
                 <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
                   <div>
-                    <label className="text-xs text-slate-300 block mb-1.5">
+                    <label className="text-xs admin-muted block mb-1.5">
                       تم پیش‌فرض کتابخوان برای مراجعین جدید
                     </label>
                     <select
@@ -1381,7 +1358,7 @@ export const AdminPanel: React.FC<AdminPanelProps> = ({
                           defaultTheme: e.target.value as SiteSettings["defaultTheme"],
                         })
                       }
-                      className="w-full px-3 py-2 rounded-xl bg-slate-900 border border-slate-800 text-xs text-white"
+                      className="w-full px-3 py-2 rounded-xl admin-surface border admin-border text-xs admin-ink"
                     >
                       <option value="sepia">کاغذی گرم (Sepia)</option>
                       <option value="light">روشن (Light)</option>
@@ -1391,7 +1368,7 @@ export const AdminPanel: React.FC<AdminPanelProps> = ({
                   </div>
 
                   <div>
-                    <label className="text-xs text-slate-300 block mb-1.5">
+                    <label className="text-xs admin-muted block mb-1.5">
                       اندازه قلم پیش‌فرض کتابخوان ({toPersianDigits(settingsDraft.defaultFontSize)} پیکسل)
                     </label>
                     <input
@@ -1414,6 +1391,7 @@ export const AdminPanel: React.FC<AdminPanelProps> = ({
           )}
 
           {/* 6. DYNAMIC BLOG & SECURITY NEWS CMS TAB */}
+          {activeTab === "publisher" && <AdminPublisher onDirtyChange={dirty => { publisherDirty.current = dirty; }} theme={theme} onOpenContent={() => setActiveTab("cms")} />}
           {activeTab === "cms" && (
             <AdminContentManager
               portalTheme={theme}

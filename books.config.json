@@ -1,5 +1,5 @@
 {
-  "$schema": "./scripts/pipeline/books.config.schema.md",
+  "$schema": "./scripts/pipeline/books.config.schema.json",
   "books": [
     {
       "id": "from-day-zero-to-zero-day",
@@ -14,7 +14,8 @@
               13,
               28
             ],
-            "isSpecial": true
+            "isSpecial": true,
+            "id": "front-matter"
           },
           {
             "file": "chapter0",
@@ -22,7 +23,8 @@
             "pages": [
               29,
               38
-            ]
+            ],
+            "id": "ch-0"
           },
           {
             "file": "chapter1",
@@ -30,7 +32,8 @@
             "pages": [
               41,
               66
-            ]
+            ],
+            "id": "ch-1"
           },
           {
             "file": "chapter2",
@@ -38,7 +41,8 @@
             "pages": [
               67,
               100
-            ]
+            ],
+            "id": "ch-2"
           },
           {
             "file": "chapter3",
@@ -46,7 +50,8 @@
             "pages": [
               101,
               132
-            ]
+            ],
+            "id": "ch-3"
           },
           {
             "file": "chapter4",
@@ -54,7 +59,8 @@
             "pages": [
               135,
               172
-            ]
+            ],
+            "id": "ch-4"
           },
           {
             "file": "chapter5",
@@ -62,7 +68,8 @@
             "pages": [
               173,
               198
-            ]
+            ],
+            "id": "ch-5"
           },
           {
             "file": "chapter6",
@@ -70,7 +77,8 @@
             "pages": [
               199,
               228
-            ]
+            ],
+            "id": "ch-6"
           },
           {
             "file": "chapter7",
@@ -78,7 +86,8 @@
             "pages": [
               231,
               258
-            ]
+            ],
+            "id": "ch-7"
           },
           {
             "file": "chapter8",
@@ -86,7 +95,8 @@
             "pages": [
               259,
               284
-            ]
+            ],
+            "id": "ch-8"
           },
           {
             "file": "chapter9",
@@ -94,7 +104,8 @@
             "pages": [
               285,
               310
-            ]
+            ],
+            "id": "ch-9"
           },
           {
             "file": "chapter10",
@@ -102,7 +113,8 @@
             "pages": [
               311,
               325
-            ]
+            ],
+            "id": "ch-10"
           },
           {
             "file": "resources",
@@ -111,7 +123,8 @@
               326,
               336
             ],
-            "isSpecial": true
+            "isSpecial": true,
+            "id": "ch-resources"
           }
         ],
         "noisePatterns": [
@@ -195,7 +208,9 @@
           "author": "Eugene Lim (\"Spaceraccoon\")",
           "description": "Ù…ØªÙ† Ú©Ø§Ù…Ù„ Ú©ØªØ§Ø¨ Ù…Ø±Ø¬Ø¹ Ú©Ø´Ù Ø¢Ø³ÛŒØ¨â€ŒÙ¾Ø°ÛŒØ±ÛŒâ€ŒÙ‡Ø§ÛŒ Ø±ÙˆØ² ØµÙØ± (Ù†Ø³Ø®Ù‡ Ø±Ø³Ù…ÛŒ No Starch Press 2025).",
           "language": "en",
-          "coverGradient": "from-slate-900 via-indigo-950 to-blue-900"
+          "coverGradient": "from-slate-900 via-indigo-950 to-blue-900",
+          "workId": "from-day-zero-to-zero-day",
+          "podcastBookId": "from-day-zero-to-zero-day"
         }
       },
       "translation": {
@@ -209,7 +224,371 @@
           "author": "ÛŒÙˆØ¬ÛŒÙ† Ù„ÛŒÙ… (Eugene Lim / Spaceraccoon)",
           "description": "ØªØ±Ø¬Ù…Ù‡ ÙØ§Ø±Ø³ÛŒ Ø±ÙˆØ§Ù†ØŒ Ø¯Ù‚ÛŒÙ‚ Ùˆ Ø¬Ø§Ù…Ø¹ Ú©ØªØ§Ø¨ Ù…Ø±Ø¬Ø¹ Ú©Ø´Ù Ø¢Ø³ÛŒØ¨â€ŒÙ¾Ø°ÛŒØ±ÛŒâ€ŒÙ‡Ø§ÛŒ Ø±ÙˆØ² ØµÙØ±ØŒ Ø¨Ø¯ÙˆÙ† Ù‡ÛŒÚ†â€ŒÚ¯ÙˆÙ†Ù‡ Ø®Ù„Ø§ØµÙ‡â€ŒØ³Ø§Ø²ÛŒ Ùˆ Ø¨Ø§ Ø­ÙØ¸ Ú©Ù„ÛŒÙ‡ Ø§ØµØ·Ù„Ø§Ø­Ø§Øª ØªØ®ØµØµÛŒ Ø§Ø³ØªØ§Ù†Ø¯Ø§Ø±Ø¯ Ø§Ù…Ù†ÛŒØª.",
           "language": "fa",
-          "coverGradient": "from-emerald-950 via-teal-950 to-slate-900"
+          "coverGradient": "from-emerald-950 via-teal-950 to-slate-900",
+          "workId": "from-day-zero-to-zero-day",
+          "podcastBookId": "from-day-zero-to-zero-day"
+        }
+      }
+    },
+    {
+      "id": "bug-bounty-bootcamp",
+      "pdfPath": "book2.pdf",
+      "source": {
+        "profile": "generic",
+        "mode": "text",
+        "sha256": "3aba7a3c85d94da77f4515b924c4092c79250d820232e2817f998c49c501f202",
+        "omitTextPages": [
+          1,
+          3,
+          5,
+          6
+        ],
+        "chapters": [
+          {
+            "file": "frontMatter",
+            "id": "front-matter",
+            "title": "Front Matter",
+            "page": 1,
+            "isSpecial": true,
+            "pages": [
+              1,
+              20
+            ],
+            "titleFa": "مطالب آغازین"
+          },
+          {
+            "file": "foreword",
+            "id": "front-foreword",
+            "title": "Foreword and Introduction",
+            "page": 21,
+            "isSpecial": true,
+            "pages": [
+              21,
+              28
+            ],
+            "titleFa": "پیشگفتار و مقدمه"
+          },
+          {
+            "file": "chapter1",
+            "id": "ch-1",
+            "title": "Chapter 1: Picking a Bug Bounty Program",
+            "page": 29,
+            "pages": [
+              29,
+              40
+            ],
+            "titleFa": "فصل ۱: انتخاب برنامهٔ باگ‌بانتی"
+          },
+          {
+            "file": "chapter2",
+            "id": "ch-2",
+            "title": "Chapter 2: Sustaining Your Success",
+            "page": 41,
+            "pages": [
+              41,
+              58
+            ],
+            "titleFa": "فصل ۲: حفظ موفقیت"
+          },
+          {
+            "file": "chapter3",
+            "id": "ch-3",
+            "title": "Chapter 3: How the Internet Works",
+            "page": 59,
+            "pages": [
+              59,
+              70
+            ],
+            "titleFa": "فصل ۳: سازوکار اینترنت"
+          },
+          {
+            "file": "chapter4",
+            "id": "ch-4",
+            "title": "Chapter 4: Environmental Setup and Traffic Interception",
+            "page": 71,
+            "pages": [
+              71,
+              86
+            ],
+            "titleFa": "فصل ۴: آماده‌سازی محیط و رهگیری ترافیک"
+          },
+          {
+            "file": "chapter5",
+            "id": "ch-5",
+            "title": "Chapter 5: Web Hacking Reconnaissance",
+            "page": 87,
+            "pages": [
+              87,
+              136
+            ],
+            "titleFa": "فصل ۵: شناسایی در هک وب"
+          },
+          {
+            "file": "chapter6",
+            "id": "ch-6",
+            "title": "Chapter 6: Cross-Site Scripting",
+            "page": 137,
+            "pages": [
+              137,
+              156
+            ],
+            "titleFa": "فصل ۶: اسکریپت‌نویسی میان‌سایتی (XSS)"
+          },
+          {
+            "file": "chapter7",
+            "id": "ch-7",
+            "title": "Chapter 7: Open Redirects",
+            "page": 157,
+            "pages": [
+              157,
+              168
+            ],
+            "titleFa": "فصل ۷: تغییرمسیرهای باز (Open Redirects)"
+          },
+          {
+            "file": "chapter8",
+            "id": "ch-8",
+            "title": "Chapter 8: Clickjacking",
+            "page": 169,
+            "pages": [
+              169,
+              180
+            ],
+            "titleFa": "فصل ۸: کلیک‌ربایی (Clickjacking)"
+          },
+          {
+            "file": "chapter9",
+            "id": "ch-9",
+            "title": "Chapter 9: Cross-Site Request Forgery",
+            "page": 181,
+            "pages": [
+              181,
+              200
+            ],
+            "titleFa": "فصل ۹: جعل درخواست میان‌سایتی (CSRF)"
+          },
+          {
+            "file": "chapter10",
+            "id": "ch-10",
+            "title": "Chapter 10: Insecure Direct Object References",
+            "page": 201,
+            "pages": [
+              201,
+              212
+            ],
+            "titleFa": "فصل ۱۰: ارجاع مستقیم ناامن به شیء (IDOR)"
+          },
+          {
+            "file": "chapter11",
+            "id": "ch-11",
+            "title": "Chapter 11: SQL Injection",
+            "page": 213,
+            "pages": [
+              213,
+              230
+            ],
+            "titleFa": "فصل ۱۱: تزریق SQL (SQL Injection)"
+          },
+          {
+            "file": "chapter12",
+            "id": "ch-12",
+            "title": "Chapter 12: Race Conditions",
+            "page": 231,
+            "pages": [
+              231,
+              238
+            ],
+            "titleFa": "فصل ۱۲: وضعیت‌های رقابتی (Race Conditions)"
+          },
+          {
+            "file": "chapter13",
+            "id": "ch-13",
+            "title": "Chapter 13: Server-Side Request Forgery",
+            "page": 239,
+            "pages": [
+              239,
+              256
+            ],
+            "titleFa": "فصل ۱۳: جعل درخواست سمت سرور (SSRF)"
+          },
+          {
+            "file": "chapter14",
+            "id": "ch-14",
+            "title": "Chapter 14: Insecure Deserialization",
+            "page": 257,
+            "pages": [
+              257,
+              272
+            ],
+            "titleFa": "فصل ۱۴: بازسریال‌زدایی ناامن (Insecure Deserialization)"
+          },
+          {
+            "file": "chapter15",
+            "id": "ch-15",
+            "title": "Chapter 15: XML External Entity",
+            "page": 273,
+            "pages": [
+              273,
+              286
+            ],
+            "titleFa": "فصل ۱۵: موجودیت خارجی XML (XXE)"
+          },
+          {
+            "file": "chapter16",
+            "id": "ch-16",
+            "title": "Chapter 16: Template Injection",
+            "page": 287,
+            "pages": [
+              287,
+              300
+            ],
+            "titleFa": "فصل ۱۶: تزریق در قالب (Template Injection)"
+          },
+          {
+            "file": "chapter17",
+            "id": "ch-17",
+            "title": "Chapter 17: Application Logic Errors and Broken Access Control",
+            "page": 301,
+            "pages": [
+              301,
+              308
+            ],
+            "titleFa": "فصل ۱۷: خطاهای منطق برنامه و کنترل دسترسی شکسته"
+          },
+          {
+            "file": "chapter18",
+            "id": "ch-18",
+            "title": "Chapter 18: Remote Code Execution",
+            "page": 309,
+            "pages": [
+              309,
+              320
+            ],
+            "titleFa": "فصل ۱۸: اجرای کد از راه دور (RCE)"
+          },
+          {
+            "file": "chapter19",
+            "id": "ch-19",
+            "title": "Chapter 19: Same-Origin Policy Vulnerabilities",
+            "page": 321,
+            "pages": [
+              321,
+              332
+            ],
+            "titleFa": "فصل ۱۹: آسیب‌پذیری‌های سیاست هم‌مبدأ (Same-Origin Policy)"
+          },
+          {
+            "file": "chapter20",
+            "id": "ch-20",
+            "title": "Chapter 20: Single-Sign-On Security Issues",
+            "page": 333,
+            "pages": [
+              333,
+              348
+            ],
+            "titleFa": "فصل ۲۰: مسائل امنیتی ورود یکپارچه (Single Sign-On)"
+          },
+          {
+            "file": "chapter21",
+            "id": "ch-21",
+            "title": "Chapter 21: Information Disclosure",
+            "page": 349,
+            "pages": [
+              349,
+              360
+            ],
+            "titleFa": "فصل ۲۱: افشای اطلاعات"
+          },
+          {
+            "file": "chapter22",
+            "id": "ch-22",
+            "title": "Chapter 22: Conducting Code Reviews",
+            "page": 361,
+            "pages": [
+              361,
+              372
+            ],
+            "titleFa": "فصل ۲۲: بازبینی کد"
+          },
+          {
+            "file": "chapter23",
+            "id": "ch-23",
+            "title": "Chapter 23: Hacking Android Apps",
+            "page": 373,
+            "pages": [
+              373,
+              380
+            ],
+            "titleFa": "فصل ۲۳: هک برنامه‌های Android"
+          },
+          {
+            "file": "chapter24",
+            "id": "ch-24",
+            "title": "Chapter 24: API Hacking",
+            "page": 381,
+            "pages": [
+              381,
+              394
+            ],
+            "titleFa": "فصل ۲۴: هک APIها"
+          },
+          {
+            "file": "chapter25",
+            "id": "ch-25",
+            "title": "Chapter 25: Automatic Vulnerability Discovery Using Fuzzers",
+            "page": 395,
+            "pages": [
+              395,
+              406
+            ],
+            "titleFa": "فصل ۲۵: کشف خودکار آسیب‌پذیری با فازرها (Fuzzers)"
+          },
+          {
+            "file": "index",
+            "id": "ch-index",
+            "title": "Index",
+            "page": 407,
+            "isSpecial": true,
+            "pages": [
+              407,
+              418
+            ],
+            "titleFa": "نمایه"
+          }
+        ],
+        "noisePatterns": [],
+        "extractImages": true
+      },
+      "output": {
+        "tmpDir": "tmp_books/bug-bounty-bootcamp",
+        "chapterDir": "data/books/bug-bounty-bootcamp",
+        "indexFile": "data/bug-bounty-bootcampBook.ts",
+        "exportName": "BUG_BOUNTY_BOOTCAMP_BOOK",
+        "book": {
+          "id": "bug-bounty-bootcamp",
+          "workId": "bug-bounty-bootcamp",
+          "title": "Bug Bounty Bootcamp",
+          "author": "Vickie Li",
+          "description": "The guide to finding and reporting web vulnerabilities.",
+          "language": "en",
+          "editionLabel": "English",
+          "coverGradient": "from-sky-950 via-blue-950 to-slate-900"
+        }
+      },
+      "translation": {
+        "chapterDir": "data/books/bug-bounty-bootcamp-fa",
+        "indexFile": "data/bug-bounty-bootcampFaBook.ts",
+        "exportName": "BUG_BOUNTY_BOOTCAMP_BOOK_FA",
+        "book": {
+          "id": "bug-bounty-bootcamp-fa",
+          "title": "بوت‌کمپ باگ‌بانتی: راهنمای کشف و گزارش آسیب‌پذیری‌های وب",
+          "author": "ویکی لی (Vickie Li)",
+          "description": "راهنمایی برای یافتن و گزارش آسیب‌پذیری‌های وب.",
+          "language": "fa",
+          "editionLabel": "فارسی",
+          "workId": "bug-bounty-bootcamp",
+          "podcastBookId": "bug-bounty-bootcamp",
+          "coverGradient": "from-sky-950 via-blue-950 to-slate-900"
         }
       }
     }

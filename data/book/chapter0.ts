@@ -19,7 +19,11 @@ This chapter introduces you to the world of vulnerability research. You’ll lea
 
 ---
 
+
+
 ## What Is a Vulnerability?
+
+
 
 Let’s break down the following definition of a vulnerability, provided by the National Institute of Standards and Technology (NIST):
 
@@ -39,11 +43,15 @@ Second, the vulnerability must be exploitable by a threat source. If a weakness 
 
 ### Common Vulnerabilities and Exposures Records
 
+
+
 A Common Vulnerabilities and Exposures (CVE) identifier, such as CVE-2020-19909 or CVE-2020-21469, is a unique reference assigned to a publicly disclosed vulnerability. The MITRE Corporation manages the system that publishes these identifiers, which have gradually become a global standard for referencing known vulnerabilities. However, although many consider a CVE record to be an "official" vulnerability, this isn’t the case; it’s nice to get a CVE assigned for a vulnerability you discovered, but not all vulnerabilities have CVEs, nor are all CVEs actual vulnerabilities.
 
 The CVE Program has grown organically into a de facto industry reference, rather than being established as a formal international standard. It’s actually a federated system of CVE Numbering Authorities (CNAs) that can assign CVE identifiers to vulnerabilities that fall within their scope. For example, a vendor CNA has the authority to assign CVE IDs to vulnerabilities affecting their own products, allowing them to control the CVE publication process. While there are common CVE assignment rules and a central CVE request form that goes to the root CNA (MITRE), the assignment of CVE IDs is still fairly decentralized and left to the discretion of CNAs, which can lead to erroneous CVEs being published.
 
 ### Bugs vs. Vulnerabilities
+
+
 
 The frequent conflation of bugs and vulnerabilities is a common cause of erroneous reporting. For example, the curl and Postgres projects have both rejected vulnerability disclosures that could be considered bugs but weren’t vulnerabilities. Let’s start with the disputed CVE-2020-19909 vulnerability record for curl:
 
@@ -73,7 +81,11 @@ We’ll explore the responsible disclosure process and working with CNAs in more
 
 ---
 
+
+
 ## What Is Zero-Day Vulnerability Research?
+
+
 
 Zero-day vulnerability research is the systematic process of analyzing software and hardware targets to discover security vulnerabilities. This covers most technology, from desktop applications to IoT devices to operating system kernels.
 
@@ -82,6 +94,8 @@ Given this wide scope, vulnerability research focuses on individual components, 
 To further understand vulnerability research, let’s take a moment to differentiate it from penetration testing.
 
 ### Vulnerability Research vs. Penetration Testing
+
+
 
 Vulnerability research and penetration testing share common techniques and tools, but they differ in their goals.
 
@@ -97,11 +111,17 @@ Another major feature of vulnerability research is the use of static and dynamic
 
 ---
 
+
+
 ## Disciplines and Techniques
+
+
 
 As mentioned earlier, vulnerability research comprises three main disciplines: code review, reverse engineering, and fuzzing. As you will see in the following chapters, they each include manual and automated techniques. For example, code review begins with the fundamental skill of manual source-to-sink tracing before diving into automated code analysis tools, while fuzzing automates the generation and testing of unexpected inputs. Here’s a quick overview of what each discipline entails.
 
 ### Code Review
+
+
 
 Code review is the process of analyzing the source code of a system to identify vulnerabilities. In this book, we begin with code review rather than reverse engineering or fuzzing in order to build the foundations for advanced skills like root cause analysis and taint analysis. A key component of vulnerability research is understanding how the target functions, so focusing on the code first makes it easier to conceptualize the "backend" of your target when reverse engineering or fuzzing it.
 
@@ -115,6 +135,8 @@ Thanks to the ubiquity of open source dependencies in software, instead of tryin
 
 ### Reverse Engineering
 
+
+
 Reverse engineering involves taking apart software, such as binary executable files compiled from source code, to reveal and analyze its inner workings. In this sense, reverse engineering picks up where code review leaves off. Although this may appear more daunting than analyzing human-readable code, it’s an exciting opportunity because many targets rely on "security by obscurity" to hide blatant weaknesses. This means that they may have avoided the scrutiny of security researchers who don’t go beyond code review. Over time, a lack of visibility allows security vulnerabilities to accumulate without being discovered by others. The first researcher to properly reverse engineer the software will likely discover many vulnerabilities hiding just beneath the surface.
 
 While code review is similar to reading a complicated map to find your way from point A to point B, reverse engineering is like exploring a dark tunnel that may reveal unexpected treasures at the next turn. However, this doesn’t mean you’ll be fumbling in the dark. We’ll discuss systematic ways to map out a target step by step through static and dynamic analysis, eventually carving out a similar path as code review from A to B.
@@ -123,19 +145,27 @@ Reverse engineering doesn’t focus only on lower-level assembly code, as we can
 
 ### Fuzzing
 
+
+
 Finally, fuzzing provides a highly automated means of finding vulnerabilities by hammering a target with various invalid or unexpected inputs. In the early days of vulnerability research, fuzzing was a largely hands-off affair that involved pointing a fuzzer at a target and waiting for vulnerabilities to come crashing out. Modern coverage-guided fuzzing uses more advanced and effective means of enumerating a target. The growing ease of working with fuzzing tools has led to many researchers incorporating fuzzing into their workflows and mature product teams using fuzzing to identify low-hanging vulnerabilities early in the development life cycle.
 
 You’ll learn to optimize your fuzzing by writing fuzzing harnesses that fuzz interesting or neglected parts of a target. Writing an optimal fuzzing harness draws on many code review and reverse engineering concepts.
 
 ---
 
+
+
 ## Selecting a Vulnerability Research Target
+
+
 
 Practicing target selection greatly increases your chances of finding a vulnerability. As you’ll see, picking a good target for research can be challenging because a target isn’t guaranteed to be vulnerable. I recommend selecting white-box targets at first as a way to practice all three disciplines of vulnerability research. There are countless projects with source code available on the web, from open source projects to freeware.
 
 We can use a rule of three similar to the CIA triad to choose a target: **familiarity**, **availability**, and **impact**.
 
 ### Familiarity
+
+
 
 Familiarity is how much is known about the target. You should pick a target that’s written in a programming language or framework you’re comfortable with. While many vulnerabilities work similarly across different languages and frameworks, some exploits require specific environments. Even general classes of vulnerabilities like deserialization contain subtle differences depending on the context. However, you don’t need to be an expert in exploiting language-specific vulnerabilities so long as you can follow the code.
 
@@ -144,6 +174,8 @@ In some cases, the target may have been researched before or is well documented.
 Consider the platform the code targets as well, as this factor affects the types of vulnerabilities you can exploit and your ability to discover them. Is it a web application or a native shared library? Does it call Windows APIs? Will it run on the client or server? Also consider whether the target uses well-known protocols and standards; having documentation allows you to recognize common functions and routines that are part of these standards and save time in identifying them.
 
 ### Availability
+
+
 
 Unlike in the CIA triad, availability in the context of vulnerability research means how easy it is to access and analyze the target. There are several important considerations when evaluating the availability of a project. The most obvious is the ease of obtaining the source code: Is it on SourceForge (you’d be surprised how many older projects live there) or GitHub? Can you track version changes and development branches? Does the project live in a monorepo, or is it scattered across various subprojects? The last thing you want is to waste time chasing down private dependencies or an obscure shared library.
 
@@ -155,6 +187,8 @@ One final consideration is the accessibility of the project owners. If you find 
 
 ### Impact
 
+
+
 Impact is the importance of the target. While farming vulnerabilities in a dead, decades-old project might be educational, it’s not impactful if no one uses it. At the same time, dead projects could be far more important than they appear; for example, a dead project could be the only known parsing library for a legacy file format some major software uses to maintain backward compatibility.
 
 Useful examples exist across the npm registry, which hosts JavaScript packages used globally by developers. The \`js-yaml\` package (https://www.npmjs.com/package/js-yaml) occupies a small footprint of 33 files and is rarely updated, but it boasts more than 20,000 dependents and is downloaded as many as 100 million times a week! Finding a vulnerability in such a target would lead to multiple downstream impacts, as evidenced by the global rush to patch Log4j in the wake of CVE-2021-44228.
@@ -163,14 +197,19 @@ There are plenty of metrics to gauge a project’s impact, such as GitHub stars 
 
 ### Where to Explore Projects
 
+
+
 With these considerations in mind, picking a suitable target from the millions of available codebases can be challenging. I recommend exploring GitHub projects by topic at https://github.com/topics, then filtering by programming language and sorting by stars, forks, or last update time. This lets you quickly zoom in on potentially interesting projects if you have a specific focus, like emulators or frameworks. Additionally, you can explore up-and-coming projects that may not have experienced much scrutiny by other vulnerability researchers on GitHub’s Trending page.
 
 Another option is to browse project directories like the Apache Software Foundation’s (https://projects.apache.org). The directory allows sorting by name, committee, category, programming language, and number of committers. ASF projects have an established vulnerability disclosure process with a security contact of last resort if you’re unable to reach the project owner. However, avoid focusing on finding bugs in "in the attic" (end-of-life) projects, as you’re unlikely to get a response to security reports about these.
 
 ---
 
+
+
 ## Summary
 
-This chapter introduced you to the rapidly growing and evolving field of vulnerability research by defining the term and differentiating it from penetration testing, walking through its three disciplines (code review, reverse engineering, and fuzzing), and discussing how to choose a familiar, available, and impactful target. Now it’s time to dive into our first discipline: code review.
-`
+
+
+This chapter introduced you to the rapidly growing and evolving field of vulnerability research by defining the term and differentiating it from penetration testing, walking through its three disciplines (code review, reverse engineering, and fuzzing), and discussing how to choose a familiar, available, and impactful target. Now it’s time to dive into our first discipline: code review.`
 };

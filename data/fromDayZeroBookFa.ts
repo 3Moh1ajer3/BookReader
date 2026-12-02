@@ -14,6 +14,9 @@ import { CHAPTER_10_FA } from "./book_fa/chapter10";
 import { RESOURCES_CHAPTER_FA } from "./book_fa/resources";
 
 export const FROM_DAY_ZERO_BOOK_FA: Book = {
+  workId: "from-day-zero-to-zero-day",
+  editionLabel: "ترجمه فارسی GLM",
+  podcastBookId: "from-day-zero-to-zero-day",
   id: "from-day-zero-to-zero-day-fa",
   title: "از روز صفر تا صفر روز: راهنمای عملی پژوهش آسیب‌پذیری",
   author: "یوجین لیم (Eugene Lim / Spaceraccoon)",

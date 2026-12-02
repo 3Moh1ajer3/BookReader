@@ -16,12 +16,8 @@ import {
 interface ChapterPodcastPlayerProps {
   chapter: Chapter;
   bookId?: string;
+  podcastBookId?: string;
 }
-
-const getCanonicalBookSlug = (bookId?: string): string => {
-  if (!bookId) return "from-day-zero-to-zero-day";
-  return bookId.replace(/-fa(-gemini)?$/, "");
-};
 
 const toPersianDigits = (num: number | string): string => {
   const persianDigits = ["۰", "۱", "۲", "۳", "۴", "۵", "۶", "۷", "۸", "۹"];
@@ -44,9 +40,9 @@ const formatTime = (seconds: number): string => {
 
 const PLAYBACK_RATES = [1, 1.25, 1.5, 1.75, 2];
 
-export const ChapterPodcastPlayer: React.FC<ChapterPodcastPlayerProps> = ({ chapter, bookId }) => {
+export const ChapterPodcastPlayer: React.FC<ChapterPodcastPlayerProps> = ({ chapter, bookId, podcastBookId }) => {
   const audioRef = useRef<HTMLAudioElement | null>(null);
-  const bookSlug = getCanonicalBookSlug(bookId);
+  const bookSlug = podcastBookId || bookId || "";
 
   const [audioUrl, setAudioUrl] = useState<string | null>(null);
   const [checkingFile, setCheckingFile] = useState<boolean>(true);

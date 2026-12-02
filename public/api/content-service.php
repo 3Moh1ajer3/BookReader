@@ -495,6 +495,7 @@ class RohamContentService {
             'supply-chain' => 'حملات زنجیره تامین (Supply Chain)',
             'vulnerabilities-exploits' => 'تحلیل آسیب‌پذیری و اکسپلویت',
             'writeups-research' => 'گزارش‌های فنی و رایت‌آپ',
+            'magazine' => 'مجله',
             'social-engineering' => 'مهندسی اجتماعی و فیشینگ',
             'cloud-infrastructure' => 'امنیت ابری و زیرساخت',
             'security-alerts' => 'اخبار و هشدارهای فوری',
@@ -561,7 +562,7 @@ class RohamContentService {
         $title = RohamSanitizer::cleanText($content['title'] ?? '');
         $subtitle = RohamSanitizer::cleanText($content['subtitle'] ?? '');
         $summary = RohamSanitizer::cleanText($content['summary'] ?? '');
-        $status = in_array($content['status'] ?? 'published', ['published', 'draft', 'archived'], true) ? $content['status'] : 'published';
+        $status = in_array($content['status'] ?? 'published', ['published', 'draft', 'archived'], true) ? ($content['status'] ?? 'published') : 'published';
         $severity = !empty($content['severity']) ? strtoupper(RohamSanitizer::cleanText($content['severity'])) : null;
         $isFeatured = !empty($content['isFeatured']) ? 1 : 0;
         $isBreaking = !empty($content['isBreaking']) ? 1 : 0;
@@ -1047,8 +1048,8 @@ class RohamContentService {
                 }
             }
 
-            // اگر جدول جدید خالی بود، از جدول قدیمی roham_content بخواند
-            if (empty($blogPosts) && empty($newsArticles)) {
+            // Only installations without the normalized table use legacy storage; an empty table is authoritative.
+            if (!$hasContentsTable) {
                 $oldRows = $pdo->query("SELECT * FROM roham_content ORDER BY updated_at DESC")->fetchAll();
                 foreach ($oldRows as $or) {
                     $dec = json_decode($or['payload_json'] ?? '{}', true);
@@ -1117,7 +1118,7 @@ class RohamContentService {
                 ],
             ],
             'servers' => [
-                ['url' => '/api/content.php', 'description' => 'Production API Endpoint'],
+                ['url' => '/', 'description' => 'Production API root'],
             ],
             'components' => [
                 'securitySchemes' => [
